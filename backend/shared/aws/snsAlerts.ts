@@ -198,6 +198,17 @@ export async function publishAlertToSns(
   let smsProvider: SnsPublishOutcome['smsProvider'] = 'local';
   const notes: string[] = [];
 
+  if (alert.notification_destination === 'in-app' && !normalizedPhone) {
+    return {
+      emailPublished: false,
+      smsPublished: false,
+      emailProvider: 'local',
+      smsProvider: 'local',
+      deliveryNote: 'Active inside the Clear Air Window web application.',
+      previewText: body,
+    };
+  }
+
   // 1. Direct Gmail / SMTP delivery when configured in backend/.env
   if (hasValidEmail && hasSmtpEmailConfig()) {
     try {

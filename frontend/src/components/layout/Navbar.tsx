@@ -47,13 +47,6 @@ export function Navbar() {
             </span>
             <span className="text-base font-bold tracking-tight">Clear Air Window</span>
           </NavLink>
-
-          {theme === 'festive' && (
-            <span className="hidden items-center gap-1.5 rounded-full border border-[#fca5a5] bg-gradient-to-r from-[#fef2f2] via-[#ffffff] to-[#ecfdf5] px-3 py-0.5 text-[11px] font-bold text-[#991b1b] shadow-sm sm:inline-flex">
-              <span aria-hidden="true">🎅</span>
-              Christmas Red · <span className="text-[#15803d]">Pine Frost 🎄</span>
-            </span>
-          )}
         </div>
 
         {/* Center: Desktop Navigation */}

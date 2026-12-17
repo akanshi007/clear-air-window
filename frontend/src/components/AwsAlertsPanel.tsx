@@ -4,10 +4,7 @@ import {
   BellRing,
   CheckCircle2,
   Clock,
-  Info,
   Lock,
-  Mail,
-  MessageSquare,
   Play,
   Sparkles,
   Trash2,
@@ -70,14 +67,8 @@ export function AwsAlertsPanel({ location, defaultThreshold = 150 }: AwsAlertsPa
   const thresholdId = useId();
   const startTimeId = useId();
   const endTimeId = useId();
-  const emailId = useId();
-  const mobileId = useId();
 
   const [alerts, setAlerts] = useState<AlertRule[]>([]);
-  const [emailConfigured, setEmailConfigured] = useState(false);
-  const [smsConfigured, setSmsConfigured] = useState(false);
-  const [showSetupHelp, setShowSetupHelp] = useState(false);
-
   const [activityName, setActivityName] = useState('Morning Walk');
   const [condition, setCondition] = useState<AlertCondition>('below');
   const [pollutant, setPollutant] = useState<AlertPollutant>('us_aqi');
@@ -85,8 +76,6 @@ export function AwsAlertsPanel({ location, defaultThreshold = 150 }: AwsAlertsPa
   const [useTimeSlot, setUseTimeSlot] = useState(true);
   const [timeStart, setTimeStart] = useState('06:00');
   const [timeEnd, setTimeEnd] = useState('09:00');
-  const [destination, setDestination] = useState(userProfile?.email ?? '');
-  const [mobile, setMobile] = useState(userProfile?.mobile ?? '');
   const [saving, setSaving] = useState(false);
   const [evaluating, setEvaluating] = useState(false);
   const [evaluations, setEvaluations] = useState<AlertEvaluationItem[]>([]);
@@ -104,22 +93,15 @@ export function AwsAlertsPanel({ location, defaultThreshold = 150 }: AwsAlertsPa
       setAlerts([]);
       setEvaluations([]);
       setStatusMessage(null);
-      setDestination('');
-      setMobile('');
       return;
     }
 
-    setDestination(userProfile.email);
-    setMobile(userProfile.mobile ?? '');
     setStatusMessage(null);
-
     let active = true;
     void fetchAlerts(accountUserId)
       .then((res) => {
         if (!active) return;
         setAlerts(res.alerts);
-        setEmailConfigured(Boolean(res.email_configured || res.sns_configured));
-        setSmsConfigured(Boolean(res.sms_configured));
       })
       .catch(() => {
         if (active) setAlerts([]);
@@ -165,12 +147,9 @@ export function AwsAlertsPanel({ location, defaultThreshold = 150 }: AwsAlertsPa
         time_window_start: useTimeSlot ? timeStart : undefined,
         time_window_end: useTimeSlot ? timeEnd : undefined,
         threshold,
-        notification_destination: destination.trim() || userProfile.email,
-        mobile_destination: mobile.trim() || userProfile.mobile || undefined,
+        notification_destination: 'in-app',
       });
       setAlerts((prev) => [res.alert, ...prev]);
-      if (res.email_configured !== undefined) setEmailConfigured(res.email_configured);
-      if (res.sms_configured !== undefined) setSmsConfigured(res.sms_configured);
 
       if (res.initial_evaluation) {
         const nextEvals = [
@@ -183,13 +162,12 @@ export function AwsAlertsPanel({ location, defaultThreshold = 150 }: AwsAlertsPa
           sendBrowserNotification(res.initial_evaluation);
         }
         setStatusMessage(
-          res.initial_evaluation.delivery_note ||
-            (res.initial_evaluation.email_published || res.initial_evaluation.sms_published
-              ? 'Alert matched and dispatched to your contact channels!'
-              : 'Time-slot alert saved to your account.')
+          res.initial_evaluation.triggered
+            ? res.initial_evaluation.message
+            : 'Activity alert saved to your web app account.'
         );
       } else {
-        setStatusMessage('Activity time-slot alert saved to your account.');
+        setStatusMessage('Activity alert saved to your web app account.');
       }
     } catch (err) {
       setStatusMessage(err instanceof Error ? err.message : 'Failed to create alert.');
@@ -209,14 +187,11 @@ export function AwsAlertsPanel({ location, defaultThreshold = 150 }: AwsAlertsPa
       const res = await evaluateUserAlerts(accountUserId);
       setEvaluations(res.evaluations);
       setAlertEvaluations(res.evaluations);
-      if (res.email_configured !== undefined) setEmailConfigured(res.email_configured);
-      if (res.sms_configured !== undefined) setSmsConfigured(res.sms_configured);
       const triggered = res.evaluations.filter((ev) => ev.triggered);
       triggered.forEach(sendBrowserNotification);
-      const firstNote = triggered.find((t) => t.delivery_note)?.delivery_note;
       setStatusMessage(
         triggered.length > 0
-          ? firstNote || `${triggered.length} right-time alert(s) triggered out of ${res.evaluated_count} rule(s)!`
+          ? `${triggered.length} right-time web alert(s) triggered out of ${res.evaluated_count} rule(s)!`
           : `Checked ${res.evaluated_count} rule(s) — waiting for your target AQI window.`
       );
     } catch (err) {
@@ -235,7 +210,6 @@ export function AwsAlertsPanel({ location, defaultThreshold = 150 }: AwsAlertsPa
     setAlertEvaluations(nextEvals);
   }
 
-  // Mandatory sign-in gate when signed out
   if (!userProfile || !accountUserId) {
     return (
       <section
@@ -249,10 +223,10 @@ export function AwsAlertsPanel({ location, defaultThreshold = 150 }: AwsAlertsPa
             </span>
             <div className="space-y-1">
               <h3 className="text-base font-semibold text-[var(--text-primary)]">
-                Sign In Required for Time-Slot Alerts · {location.name}
+                Sign In Required for Activity Alerts · {location.name}
               </h3>
               <p className="max-w-xl text-xs leading-relaxed text-[var(--text-secondary)]">
-                Sign in with your Name, Mobile Number &amp; Email or Google ID to schedule time-slot AQI alerts for Gmail and SMS on your devices. When signed out, no notifications are visible.
+                Sign in with your Name &amp; Email or Google ID to schedule in-app web notifications for your activities and time slots. When signed out, no alerts are shown.
               </p>
             </div>
           </div>
@@ -279,14 +253,14 @@ export function AwsAlertsPanel({ location, defaultThreshold = 150 }: AwsAlertsPa
         <div>
           <div className="flex flex-wrap items-center gap-2">
             <h3 className="text-base font-semibold text-[var(--text-primary)]">
-              Time-Slot Activity Alerts (Gmail &amp; SMS) · {location.name}
+              In-App Activity Alerts · {location.name}
             </h3>
             <span className="rounded-full bg-[var(--accent-soft)] px-2.5 py-0.5 text-[11px] font-semibold text-[var(--accent)]">
               {userProfile.first_name} ({userProfile.email})
             </span>
           </div>
           <p className="mt-1 text-xs text-[var(--text-secondary)]">
-            Pick any time slot (e.g. 6:00 AM – 9:00 AM) and desired AQI goal (e.g. below 150) to send SMS &amp; Gmail notifications automatically when forecast hours in that slot match.
+            Set a time slot (e.g. 6:00 AM – 9:00 AM) and desired AQI target (e.g. below 150) to see instant web alerts inside Clear Air Window.
           </p>
         </div>
 
@@ -298,7 +272,7 @@ export function AwsAlertsPanel({ location, defaultThreshold = 150 }: AwsAlertsPa
               className="inline-flex h-8 items-center gap-1.5 rounded-[10px] border border-[var(--border-subtle)] bg-[var(--bg-surface-alt)] px-3 text-xs font-medium text-[var(--text-primary)] hover:bg-[var(--bg-surface-soft)]"
             >
               <BellRing className="h-3.5 w-3.5 text-[var(--accent)]" aria-hidden="true" />
-              Enable Browser Alerts
+              Enable Browser Popups
             </button>
           )}
 
@@ -313,52 +287,6 @@ export function AwsAlertsPanel({ location, defaultThreshold = 150 }: AwsAlertsPa
           </button>
         </div>
       </div>
-
-      {/* Live Channel Diagnostics Banner */}
-      <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface-alt)] px-3.5 py-2 text-xs">
-        <div className="flex flex-wrap items-center gap-3">
-          <span className="inline-flex items-center gap-1.5">
-            <Mail className="h-3.5 w-3.5 text-[var(--accent)]" aria-hidden="true" />
-            Gmail / Email:{' '}
-            <strong className={emailConfigured ? 'text-[var(--low-text)]' : 'text-[var(--text-primary)]'}>
-              {emailConfigured ? 'Live Connected' : 'Local Preview (needs backend/.env)'}
-            </strong>
-          </span>
-          <span className="inline-flex items-center gap-1.5">
-            <MessageSquare className="h-3.5 w-3.5 text-[var(--accent)]" aria-hidden="true" />
-            SMS (Amazon SNS):{' '}
-            <strong className={smsConfigured ? 'text-[var(--low-text)]' : 'text-[var(--text-primary)]'}>
-              {smsConfigured ? 'Live Connected' : 'Local Preview (needs AWS SNS keys)'}
-            </strong>
-          </span>
-        </div>
-
-        <button
-          type="button"
-          onClick={() => setShowSetupHelp((v) => !v)}
-          className="inline-flex items-center gap-1 font-semibold text-[var(--accent)] hover:underline"
-        >
-          <Info className="h-3.5 w-3.5" aria-hidden="true" />
-          {showSetupHelp ? 'Hide Setup Guide' : 'Connect Real Gmail & SMS'}
-        </button>
-      </div>
-
-      {showSetupHelp && (
-        <div className="mt-2 space-y-1.5 rounded-xl border border-[var(--border-strong)] bg-[var(--bg-surface-alt)] p-3.5 text-xs text-[var(--text-secondary)]">
-          <p className="font-semibold text-[var(--text-primary)]">
-            How to send real emails directly to Gmail &amp; SMS to phones:
-          </p>
-          <p>
-            1. Create <code>backend/.env</code> (copy from <code>backend/.env.example</code>) and restart the backend server.
-          </p>
-          <p>
-            2. <strong>Direct Gmail delivery:</strong> Set <code>SMTP_USER=yourgmail@gmail.com</code> and <code>SMTP_PASS=your_16_char_app_password</code> (from Google Account → Security → App passwords).
-          </p>
-          <p>
-            3. <strong>SMS on phones via Amazon SNS:</strong> Set <code>AWS_ACCESS_KEY_ID</code>, <code>AWS_SECRET_ACCESS_KEY</code>, <code>AWS_REGION=ap-south-1</code>, and optionally <code>ALERTS_SNS_TOPIC_ARN</code>.
-          </p>
-        </div>
-      )}
 
       {/* Quick Activity Chips */}
       <div className="mt-4 flex flex-wrap items-center gap-1.5">
@@ -455,144 +383,105 @@ export function AwsAlertsPanel({ location, defaultThreshold = 150 }: AwsAlertsPa
           </div>
         </div>
 
-        {/* Preferred Time Slot Picker */}
-        <div className="flex flex-wrap items-end gap-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface-alt)] p-3">
-          <div className="space-y-1">
-            <span className="flex items-center gap-1 text-[11px] font-semibold uppercase tracking-wider text-[var(--text-secondary)]">
-              <Clock className="h-3 w-3 text-[var(--accent)]" aria-hidden="true" />
-              Time Slot Window
-            </span>
-            <div className="flex flex-wrap gap-1.5">
-              <button
-                type="button"
-                onClick={() => setUseTimeSlot(false)}
-                className={`rounded-lg px-2.5 py-1 text-xs font-medium ${
-                  !useTimeSlot
-                    ? 'bg-[var(--accent)] text-[var(--accent-ink)]'
-                    : 'bg-[var(--bg-surface)] text-[var(--text-secondary)]'
-                }`}
-              >
-                Anytime Now
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setUseTimeSlot(true);
-                  setTimeStart('06:00');
-                  setTimeEnd('09:00');
-                }}
-                className={`rounded-lg px-2.5 py-1 text-xs font-medium ${
-                  useTimeSlot && timeStart === '06:00' && timeEnd === '09:00'
-                    ? 'bg-[var(--accent)] text-[var(--accent-ink)]'
-                    : 'bg-[var(--bg-surface)] text-[var(--text-secondary)]'
-                }`}
-              >
-                6–9 AM
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setUseTimeSlot(true);
-                  setTimeStart('16:00');
-                  setTimeEnd('19:00');
-                }}
-                className={`rounded-lg px-2.5 py-1 text-xs font-medium ${
-                  useTimeSlot && timeStart === '16:00' && timeEnd === '19:00'
-                    ? 'bg-[var(--accent)] text-[var(--accent-ink)]'
-                    : 'bg-[var(--bg-surface)] text-[var(--text-secondary)]'
-                }`}
-              >
-                4–7 PM
-              </button>
-            </div>
-          </div>
-
-          {useTimeSlot && (
-            <div className="flex flex-wrap items-end gap-2.5">
-              <div>
-                <label
-                  htmlFor={startTimeId}
-                  className="mb-1 block text-[11px] font-medium text-[var(--text-secondary)]"
+        {/* Preferred Time Slot Picker + Save Button */}
+        <div className="flex flex-wrap items-end justify-between gap-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface-alt)] p-3.5">
+          <div className="flex flex-wrap items-end gap-3">
+            <div className="space-y-1">
+              <span className="flex items-center gap-1 text-[11px] font-semibold uppercase tracking-wider text-[var(--text-secondary)]">
+                <Clock className="h-3 w-3 text-[var(--accent)]" aria-hidden="true" />
+                Time Slot Window
+              </span>
+              <div className="flex flex-wrap gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => setUseTimeSlot(false)}
+                  className={`rounded-lg px-2.5 py-1 text-xs font-medium ${
+                    !useTimeSlot
+                      ? 'bg-[var(--accent)] text-[var(--accent-ink)]'
+                      : 'bg-[var(--bg-surface)] text-[var(--text-secondary)]'
+                  }`}
                 >
-                  From Time
-                </label>
-                <input
-                  id={startTimeId}
-                  type="time"
-                  required={useTimeSlot}
-                  value={timeStart}
-                  onChange={(e) => setTimeStart(e.target.value)}
-                  className="h-8 rounded-lg border border-[var(--border-strong)] bg-[var(--bg-surface)] px-2 text-xs text-[var(--text-primary)]"
-                />
-              </div>
-              <div>
-                <label
-                  htmlFor={endTimeId}
-                  className="mb-1 block text-[11px] font-medium text-[var(--text-secondary)]"
+                  Anytime Now
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setUseTimeSlot(true);
+                    setTimeStart('06:00');
+                    setTimeEnd('09:00');
+                  }}
+                  className={`rounded-lg px-2.5 py-1 text-xs font-medium ${
+                    useTimeSlot && timeStart === '06:00' && timeEnd === '09:00'
+                      ? 'bg-[var(--accent)] text-[var(--accent-ink)]'
+                      : 'bg-[var(--bg-surface)] text-[var(--text-secondary)]'
+                  }`}
                 >
-                  To Time
-                </label>
-                <input
-                  id={endTimeId}
-                  type="time"
-                  required={useTimeSlot}
-                  value={timeEnd}
-                  onChange={(e) => setTimeEnd(e.target.value)}
-                  className="h-8 rounded-lg border border-[var(--border-strong)] bg-[var(--bg-surface)] px-2 text-xs text-[var(--text-primary)]"
-                />
+                  6–9 AM
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setUseTimeSlot(true);
+                    setTimeStart('16:00');
+                    setTimeEnd('19:00');
+                  }}
+                  className={`rounded-lg px-2.5 py-1 text-xs font-medium ${
+                    useTimeSlot && timeStart === '16:00' && timeEnd === '19:00'
+                      ? 'bg-[var(--accent)] text-[var(--accent-ink)]'
+                      : 'bg-[var(--bg-surface)] text-[var(--text-secondary)]'
+                  }`}
+                >
+                  4–7 PM
+                </button>
               </div>
             </div>
-          )}
-        </div>
 
-        <div className="grid gap-3 sm:grid-cols-12 sm:items-end">
-          <div className="sm:col-span-4">
-            <label
-              htmlFor={mobileId}
-              className="mb-1 block text-[11px] font-semibold uppercase tracking-wider text-[var(--text-secondary)]"
-            >
-              SMS Mobile Number (Any Device)
-            </label>
-            <input
-              id={mobileId}
-              type="tel"
-              autoComplete="tel"
-              value={mobile}
-              onChange={(e) => setMobile(e.target.value)}
-              placeholder="+91 98765 43210"
-              className="h-9 w-full rounded-[10px] border border-[var(--border-strong)] bg-[var(--bg-surface-alt)] px-2.5 text-xs text-[var(--text-primary)] placeholder:text-[var(--text-muted)]"
-            />
+            {useTimeSlot && (
+              <div className="flex flex-wrap items-end gap-2.5">
+                <div>
+                  <label
+                    htmlFor={startTimeId}
+                    className="mb-1 block text-[11px] font-medium text-[var(--text-secondary)]"
+                  >
+                    From Time
+                  </label>
+                  <input
+                    id={startTimeId}
+                    type="time"
+                    required={useTimeSlot}
+                    value={timeStart}
+                    onChange={(e) => setTimeStart(e.target.value)}
+                    className="h-8 rounded-lg border border-[var(--border-strong)] bg-[var(--bg-surface)] px-2 text-xs text-[var(--text-primary)]"
+                  />
+                </div>
+                <div>
+                  <label
+                    htmlFor={endTimeId}
+                    className="mb-1 block text-[11px] font-medium text-[var(--text-secondary)]"
+                  >
+                    To Time
+                  </label>
+                  <input
+                    id={endTimeId}
+                    type="time"
+                    required={useTimeSlot}
+                    value={timeEnd}
+                    onChange={(e) => setTimeEnd(e.target.value)}
+                    className="h-8 rounded-lg border border-[var(--border-strong)] bg-[var(--bg-surface)] px-2 text-xs text-[var(--text-primary)]"
+                  />
+                </div>
+              </div>
+            )}
           </div>
 
-          <div className="sm:col-span-5">
-            <label
-              htmlFor={emailId}
-              className="mb-1 block text-[11px] font-semibold uppercase tracking-wider text-[var(--text-secondary)]"
-            >
-              Gmail / Email Address
-            </label>
-            <input
-              id={emailId}
-              type="email"
-              required
-              autoComplete="email"
-              value={destination}
-              onChange={(e) => setDestination(e.target.value)}
-              placeholder="you@gmail.com"
-              className="h-9 w-full rounded-[10px] border border-[var(--border-strong)] bg-[var(--bg-surface-alt)] px-2.5 text-xs text-[var(--text-primary)] placeholder:text-[var(--text-muted)]"
-            />
-          </div>
-
-          <div className="sm:col-span-3">
-            <button
-              type="submit"
-              disabled={saving}
-              className="inline-flex h-9 w-full items-center justify-center gap-1.5 rounded-[10px] bg-[var(--accent)] px-3 text-xs font-semibold text-[var(--accent-ink)] hover:bg-[var(--accent-hover)] disabled:opacity-50"
-            >
-              <BellPlus className="h-3.5 w-3.5" aria-hidden="true" />
-              {saving ? 'Saving...' : 'Save Slot Alert'}
-            </button>
-          </div>
+          <button
+            type="submit"
+            disabled={saving}
+            className="inline-flex h-9 items-center justify-center gap-1.5 rounded-[10px] bg-[var(--accent)] px-4 text-xs font-semibold text-[var(--accent-ink)] hover:bg-[var(--accent-hover)] disabled:opacity-50"
+          >
+            <BellPlus className="h-3.5 w-3.5" aria-hidden="true" />
+            {saving ? 'Saving...' : 'Save Web Alert'}
+          </button>
         </div>
       </form>
 
@@ -603,7 +492,7 @@ export function AwsAlertsPanel({ location, defaultThreshold = 150 }: AwsAlertsPa
         </p>
       )}
 
-      {/* Triggered eye-catching inline alert cards */}
+      {/* Triggered eye-catching inline web alert cards */}
       {evaluations.some((ev) => ev.triggered) && (
         <div className="mt-4 space-y-2.5">
           {evaluations
@@ -619,34 +508,14 @@ export function AwsAlertsPanel({ location, defaultThreshold = 150 }: AwsAlertsPa
                       : 'border-[var(--high-border)] bg-[var(--high-bg)]'
                   }`}
                 >
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span
-                      className={`inline-flex items-center gap-1.5 text-xs font-bold ${
-                        isRightTime ? 'text-[var(--low-text)]' : 'text-[var(--high-text)]'
-                      }`}
-                    >
-                      <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
-                      {ev.message}
-                    </span>
-                    <div className="flex items-center gap-2 text-[11px] text-[var(--text-secondary)]">
-                      <span className="inline-flex items-center gap-1">
-                        <MessageSquare className="h-3 w-3" aria-hidden="true" />
-                        SMS {ev.sms_published ? 'sent' : 'preview'}
-                      </span>
-                      <span className="inline-flex items-center gap-1">
-                        <Mail className="h-3 w-3" aria-hidden="true" />
-                        Gmail {ev.email_published ? 'sent' : 'preview'}
-                      </span>
-                    </div>
-                  </div>
-                  {ev.delivery_note && (
-                    <p className="mt-1 text-[11px] text-[var(--text-muted)]">{ev.delivery_note}</p>
-                  )}
-                  {ev.preview_text && (
-                    <p className="mt-2 whitespace-pre-line text-xs text-[var(--text-secondary)]">
-                      {ev.preview_text}
-                    </p>
-                  )}
+                  <span
+                    className={`inline-flex items-center gap-1.5 text-xs font-bold ${
+                      isRightTime ? 'text-[var(--low-text)]' : 'text-[var(--high-text)]'
+                    }`}
+                  >
+                    <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
+                    {ev.message}
+                  </span>
                 </div>
               );
             })}
@@ -667,34 +536,28 @@ export function AwsAlertsPanel({ location, defaultThreshold = 150 }: AwsAlertsPa
                 key={rule.alert_id}
                 className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5 text-xs"
               >
-                <div className="space-y-0.5">
-                  <div>
-                    <span className="font-semibold text-[var(--text-primary)]">
-                      {rule.activity_name || 'Activity'} · {rule.location_name}
-                    </span>{' '}
-                    <span className="text-[var(--text-secondary)]">
-                      · {rule.pollutant === 'us_aqi' ? 'US AQI' : rule.pollutant.toUpperCase()} {op}{' '}
-                      {rule.threshold} · Slot: {slotStr}
+                <div>
+                  <span className="font-semibold text-[var(--text-primary)]">
+                    {rule.activity_name || 'Activity'} · {rule.location_name}
+                  </span>{' '}
+                  <span className="text-[var(--text-secondary)]">
+                    · {rule.pollutant === 'us_aqi' ? 'US AQI' : rule.pollutant.toUpperCase()} {op}{' '}
+                    {rule.threshold} · Slot: {slotStr}
+                  </span>
+                  {evalItem && (
+                    <span
+                      className={`ml-2 font-semibold ${
+                        evalItem.triggered
+                          ? evalItem.condition === 'below'
+                            ? 'text-[var(--low-text)]'
+                            : 'text-[var(--high-text)]'
+                          : 'text-[var(--text-muted)]'
+                      }`}
+                    >
+                      [{evalItem.triggered ? 'Active Now' : 'Waiting'}:{' '}
+                      {evalItem.current_value !== null ? evalItem.current_value.toFixed(1) : 'N/A'}]
                     </span>
-                    {evalItem && (
-                      <span
-                        className={`ml-2 font-semibold ${
-                          evalItem.triggered
-                            ? evalItem.condition === 'below'
-                              ? 'text-[var(--low-text)]'
-                              : 'text-[var(--high-text)]'
-                            : 'text-[var(--text-muted)]'
-                        }`}
-                      >
-                        [{evalItem.triggered ? 'Matched' : 'Waiting'}:{' '}
-                        {evalItem.current_value !== null ? evalItem.current_value.toFixed(1) : 'N/A'}]
-                      </span>
-                    )}
-                  </div>
-                  <div className="text-[11px] text-[var(--text-muted)]">
-                    Gmail/Email: {rule.notification_destination}
-                    {rule.mobile_destination ? ` · SMS: ${rule.mobile_destination}` : ''}
-                  </div>
+                  )}
                 </div>
                 <button
                   type="button"

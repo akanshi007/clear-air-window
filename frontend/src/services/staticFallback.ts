@@ -510,7 +510,7 @@ export async function fallbackEvaluateAlerts(userId?: string): Promise<AlertEval
       email_published: false,
       email_provider: 'local',
       sms_provider: 'local',
-      delivery_note: 'Static browser preview mode — run the backend server with SMTP_USER/SMTP_PASS & AWS credentials for live Gmail & SMS dispatch.',
+      delivery_note: 'Active inside the Clear Air Window web application.',
       preview_text: preview,
       message: triggered
         ? condition === 'below'

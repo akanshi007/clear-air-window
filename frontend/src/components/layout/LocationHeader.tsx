@@ -98,7 +98,10 @@ export function LocationHeader() {
     .join(', ');
 
   return (
-    <section aria-label="Selected location" className="space-y-4">
+    <section
+      aria-label="Selected location"
+      className="space-y-4 rounded-2xl bg-[var(--bg-canvas)]/95 py-1"
+    >
       <div className="flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
         <div>
           <div className="flex items-center gap-2 text-xs font-medium text-[var(--accent)]">

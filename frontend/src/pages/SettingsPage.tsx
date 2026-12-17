@@ -52,7 +52,7 @@ export function SettingsPage() {
           Preferences &amp; Alerts
         </h1>
         <p className="mt-1 text-sm text-[var(--text-secondary)]">
-          Manage your appearance theme, default outing duration, saved locations, and Amazon SNS alerts.
+          Manage your appearance theme, default outing duration, saved locations, and in-app activity alerts.
         </p>
       </div>
 
@@ -89,7 +89,7 @@ export function SettingsPage() {
               </div>
             ) : (
               <p className="text-xs text-[var(--text-secondary)]">
-                Sign in with your name, mobile number, and email (or Google ID) to personalize AI replies and SMS/Email alerts.
+                Sign in with your name, mobile number, and email (or Google ID) to personalize AI replies and in-app activity alerts.
               </p>
             )}
           </div>

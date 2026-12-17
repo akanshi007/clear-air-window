@@ -27,7 +27,10 @@ export function PollutantGrid({ current }: { current: CurrentAirQuality }) {
   ];
 
   return (
-    <section aria-label="Major pollutants" className="space-y-6">
+    <section
+      aria-label="Major pollutants"
+      className="space-y-6 rounded-2xl bg-[var(--bg-canvas)]/95 py-1"
+    >
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <div>
           <h2 className="text-2xl font-bold tracking-tight text-[var(--text-primary)]">

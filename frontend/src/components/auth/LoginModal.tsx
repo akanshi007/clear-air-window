@@ -518,7 +518,7 @@ export function LoginModal() {
             <p className="mt-1 text-xs text-[var(--text-secondary)]">
               {step === 'google'
                 ? 'Open your browser’s Google account chooser, pick a saved account, or remove old accounts.'
-                : 'Sign in to save preferences and receive SMS & Gmail activity alerts.'}
+                : 'Sign in to save preferences and receive personalized in-app activity alerts.'}
             </p>
           </div>
 
@@ -669,7 +669,7 @@ export function LoginModal() {
                     htmlFor={googleMobileId}
                     className="mb-1 block text-xs font-medium text-[var(--text-secondary)]"
                   >
-                    Mobile (SMS alerts)
+                    Mobile Number (optional)
                   </label>
                   <div className="relative">
                     <Phone
@@ -895,7 +895,7 @@ export function LoginModal() {
                   htmlFor={mobileId}
                   className="mb-1 block text-xs font-medium text-[var(--text-secondary)]"
                 >
-                  Mobile Number (for SMS alerts)
+                  Mobile Number (optional)
                 </label>
                 <div className="relative">
                   <Phone
