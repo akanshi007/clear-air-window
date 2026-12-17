@@ -277,7 +277,7 @@ export function LoginModal() {
                   autoComplete="given-name"
                   value={firstName}
                   onChange={(e) => setFirstName(e.target.value)}
-                  placeholder="Aarav"
+                  placeholder="ABC"
                   className="h-11 w-full rounded-[10px] border border-[var(--border-strong)] bg-[var(--bg-surface-alt)] pl-9 pr-3 text-base text-[var(--text-primary)] placeholder:text-[var(--text-muted)] sm:h-9 sm:text-sm"
                 />
               </div>
@@ -296,7 +296,7 @@ export function LoginModal() {
                 autoComplete="family-name"
                 value={lastName}
                 onChange={(e) => setLastName(e.target.value)}
-                placeholder="Sharma"
+                placeholder="XYZ"
                 className="h-11 w-full rounded-[10px] border border-[var(--border-strong)] bg-[var(--bg-surface-alt)] px-3 text-base text-[var(--text-primary)] placeholder:text-[var(--text-muted)] sm:h-9 sm:text-sm"
               />
             </div>
@@ -320,7 +320,7 @@ export function LoginModal() {
                 autoComplete="tel"
                 value={mobile}
                 onChange={(e) => setMobile(e.target.value)}
-                placeholder="+91 98765 43210"
+                placeholder="XXXXXXXXXX"
                 className="h-11 w-full rounded-[10px] border border-[var(--border-strong)] bg-[var(--bg-surface-alt)] pl-9 pr-3 text-base text-[var(--text-primary)] placeholder:text-[var(--text-muted)] sm:h-9 sm:text-sm"
               />
             </div>
