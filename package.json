@@ -1,0 +1,14 @@
+{
+  "name": "clear-air-window",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Clear Air Window - Intelligent Outdoor Activity Planner (Winter Hacks 2026)",
+  "scripts": {
+    "dev:backend": "npm --prefix backend run dev",
+    "dev:frontend": "npm --prefix frontend run dev",
+    "test:backend": "npm --prefix backend test",
+    "build:backend": "npm --prefix backend run build",
+    "build:frontend": "npm --prefix frontend run build",
+    "typecheck": "npm --prefix backend run typecheck && npm --prefix frontend run typecheck"
+  }
+}

@@ -1,0 +1,99 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root,
+[data-theme='dark'] {
+  --bg-canvas: #0f1829;
+  --bg-surface: #162238;
+  --bg-surface-alt: #1d2c47;
+  --bg-surface-soft: #233554;
+  --border-subtle: #283b5c;
+  --border-strong: #374f78;
+  --text-primary: #eef4fb;
+  --text-secondary: #a4b5cc;
+  --text-muted: #7b90ad;
+  --accent: #38bdf8;
+  --accent-hover: #22a7e5;
+  --accent-ink: #071929;
+  --accent-soft: #132f4a;
+  --accent-border: #255780;
+  --row-highlight: #1a2d4a;
+  --note-bg: #17233b;
+  --note-border: #2d4266;
+  --note-accent: #eab308;
+  --note-label: #facc15;
+  --low-bg: #112b33;
+  --low-border: #1f5460;
+  --low-text: #5eead4;
+  --high-bg: #2c1b29;
+  --high-border: #5e3148;
+  --high-text: #fda4af;
+  --chart-grid: #253859;
+  --chart-axis: #9fb2cc;
+  --chart-tooltip-bg: #162238;
+  --chart-tooltip-border: #374f78;
+  color-scheme: dark;
+}
+
+[data-theme='light'] {
+  --bg-canvas: #f5f4f0;
+  --bg-surface: #ffffff;
+  --bg-surface-alt: #faf9f6;
+  --bg-surface-soft: #f0efea;
+  --border-subtle: #e2e0d8;
+  --border-strong: #d8d5cd;
+  --text-primary: #181c1e;
+  --text-secondary: #5a6065;
+  --text-muted: #73797d;
+  --accent: #14534a;
+  --accent-hover: #0e3f38;
+  --accent-ink: #ffffff;
+  --accent-soft: #eaf2ef;
+  --accent-border: #c4d6d0;
+  --row-highlight: #f5f8f6;
+  --note-bg: #faf8f2;
+  --note-border: #e2dfd5;
+  --note-accent: #b37e00;
+  --note-label: #6e4d00;
+  --low-bg: #f2f8f4;
+  --low-border: #b6dbc4;
+  --low-text: #144d2e;
+  --high-bg: #fdf5f5;
+  --high-border: #e8b7b7;
+  --high-text: #7d1d1d;
+  --chart-grid: #e8e6df;
+  --chart-axis: #5a6065;
+  --chart-tooltip-bg: #ffffff;
+  --chart-tooltip-border: #d8d5cd;
+  color-scheme: light;
+}
+
+@layer base {
+  body {
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    background-color: var(--bg-canvas);
+    color: var(--text-primary);
+  }
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.leaflet-container {
+  font-family: inherit;
+  z-index: 1;
+  background-color: var(--bg-surface-alt);
+}
+
+[data-theme='dark'] .leaflet-tile-pane {
+  filter: invert(100%) hue-rotate(196deg) saturate(130%) brightness(92%) contrast(88%);
+}
+
+[data-theme='dark'] .leaflet-popup-content-wrapper,
+[data-theme='dark'] .leaflet-popup-tip {
+  background-color: #162238;
+  color: #eef4fb;
+  border: 1px solid #374f78;
+}

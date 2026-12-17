@@ -1,0 +1,186 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Transform: AWS::Serverless-2016-10-31
+Description: Clear Air Window - Serverless Backend (API Gateway, Lambda, DynamoDB, CloudWatch)
+
+Parameters:
+  DataGovApiKey:
+    Type: String
+    Default: ''
+    NoEcho: true
+    Description: Optional data.gov.in API key for live CPCB monitoring stations
+
+Globals:
+  Function:
+    Runtime: nodejs20.x
+    Timeout: 10
+    MemorySize: 256
+    Architectures:
+      - x86_64
+    Environment:
+      Variables:
+        CACHE_TABLE_NAME: !Ref AirQualityCacheTable
+        CACHE_TTL_SECONDS: '1800'
+        UPSTREAM_TIMEOUT_MS: '8000'
+        DATA_GOV_API_KEY: !Ref DataGovApiKey
+    LoggingConfig:
+      LogFormat: JSON
+
+Resources:
+  ClearAirApi:
+    Type: AWS::Serverless::HttpApi
+    Properties:
+      StageName: Prod
+      CorsConfiguration:
+        AllowOrigins:
+          - '*'
+        AllowMethods:
+          - GET
+          - POST
+          - OPTIONS
+        AllowHeaders:
+          - Content-Type
+          - Authorization
+
+  AirQualityCacheTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: !Sub '${AWS::StackName}-AirQualityCache'
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: location_key
+          AttributeType: S
+        - AttributeName: timestamp
+          AttributeType: S
+      KeySchema:
+        - AttributeName: location_key
+          KeyType: HASH
+        - AttributeName: timestamp
+          KeyType: RANGE
+      TimeToLiveSpecification:
+        AttributeName: expires_at
+        Enabled: true
+
+  GetAirQualityFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: ../backend/
+      Handler: functions/get-air-quality/index.handler
+      Policies:
+        - DynamoDBCrudPolicy:
+            TableName: !Ref AirQualityCacheTable
+      Events:
+        GetAirQualityApi:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref ClearAirApi
+            Path: /api/air-quality
+            Method: GET
+    Metadata:
+      BuildMethod: esbuild
+      BuildProperties:
+        Minify: true
+        Target: es2022
+        Sourcemap: true
+        EntryPoints:
+          - functions/get-air-quality/index.ts
+
+  GetForecastFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: ../backend/
+      Handler: functions/get-forecast/index.handler
+      Policies:
+        - DynamoDBCrudPolicy:
+            TableName: !Ref AirQualityCacheTable
+      Events:
+        GetForecastApi:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref ClearAirApi
+            Path: /api/forecast
+            Method: GET
+    Metadata:
+      BuildMethod: esbuild
+      BuildProperties:
+        Minify: true
+        Target: es2022
+        Sourcemap: true
+        EntryPoints:
+          - functions/get-forecast/index.ts
+
+  GetRecommendationsFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: ../backend/
+      Handler: functions/get-recommendations/index.handler
+      Policies:
+        - DynamoDBCrudPolicy:
+            TableName: !Ref AirQualityCacheTable
+      Events:
+        GetRecommendationsApi:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref ClearAirApi
+            Path: /api/recommendations
+            Method: GET
+    Metadata:
+      BuildMethod: esbuild
+      BuildProperties:
+        Minify: true
+        Target: es2022
+        Sourcemap: true
+        EntryPoints:
+          - functions/get-recommendations/index.ts
+
+  SearchLocationsFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: ../backend/
+      Handler: functions/search-locations/index.handler
+      Events:
+        SearchLocationsApi:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref ClearAirApi
+            Path: /api/locations/search
+            Method: GET
+    Metadata:
+      BuildMethod: esbuild
+      BuildProperties:
+        Minify: true
+        Target: es2022
+        Sourcemap: true
+        EntryPoints:
+          - functions/search-locations/index.ts
+
+  CompareLocationsFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: ../backend/
+      Handler: functions/compare-locations/index.handler
+      Policies:
+        - DynamoDBCrudPolicy:
+            TableName: !Ref AirQualityCacheTable
+      Events:
+        CompareLocationsApi:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref ClearAirApi
+            Path: /api/locations/compare
+            Method: GET
+    Metadata:
+      BuildMethod: esbuild
+      BuildProperties:
+        Minify: true
+        Target: es2022
+        Sourcemap: true
+        EntryPoints:
+          - functions/compare-locations/index.ts
+
+Outputs:
+  ApiBaseUrl:
+    Description: Base URL for Clear Air Window API Gateway HTTP API
+    Value: !Sub 'https://${ClearAirApi}.execute-api.${AWS::Region}.amazonaws.com/Prod'
+  CacheTableName:
+    Description: DynamoDB AirQualityCache table name
+    Value: !Ref AirQualityCacheTable
