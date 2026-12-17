@@ -186,8 +186,10 @@ export function ExploreMapSection({
         });
       });
 
+      const aqiDisplay = city.current.us_aqi !== null ? Math.round(city.current.us_aqi) : 'N/A';
       marker.bindTooltip(
-        `${city.name}: ${city.current.pm2_5 !== null ? `${city.current.pm2_5.toFixed(1)} µg/m³` : 'N/A'}`
+        `${city.name} · US AQI ${aqiDisplay} (${city.current.us_aqi_category.label})`,
+        { direction: 'top', offset: [0, -8] }
       );
       marker.addTo(layer);
     }
@@ -210,6 +212,10 @@ export function ExploreMapSection({
           updatedAt: st.last_update || 'Recent',
         });
       });
+      stMarker.bindTooltip(
+        `${st.station_name} · Station ${st.pollutant_id}: ${st.pollutant_avg ?? 'N/A'}`,
+        { direction: 'top', offset: [0, -6] }
+      );
       stMarker.addTo(layer);
     }
   }, [currentLocation, nearby, cpcbStations, theme]);

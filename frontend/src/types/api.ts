@@ -116,8 +116,17 @@ export interface HistoricalTrendsData {
 
 export type ActivityType = 'Walk' | 'Run' | 'Cycle' | 'Outdoor';
 
+export interface UserProfile {
+  first_name: string;
+  last_name: string;
+  email: string;
+  mobile?: string;
+  auth_provider: 'form' | 'google';
+}
+
 export interface UserPreferences {
   user_id: string;
+  profile?: UserProfile | null;
   preferred_location: LocationPoint | null;
   activity_type: ActivityType;
   activity_duration: 1 | 2 | 3;
@@ -127,6 +136,7 @@ export interface UserPreferences {
 }
 
 export type AlertPollutant = 'pm2_5' | 'pm10' | 'us_aqi';
+export type AlertCondition = 'below' | 'above';
 
 export interface AlertRule {
   alert_id: string;
@@ -135,10 +145,14 @@ export interface AlertRule {
   lat: number;
   lon: number;
   pollutant: AlertPollutant;
+  condition?: AlertCondition;
+  activity_name?: string;
   threshold: number;
   enabled: boolean;
   notification_destination: string;
+  mobile_destination?: string;
   sns_subscription_arn?: string | null;
+  sms_subscription_arn?: string | null;
   last_triggered_at?: string | null;
   created_at: string;
 }
@@ -146,12 +160,17 @@ export interface AlertRule {
 export interface AlertEvaluationItem {
   alert_id: string;
   location_name: string;
+  activity_name?: string;
   pollutant: AlertPollutant;
+  condition: AlertCondition;
   threshold: number;
   current_value: number | null;
   triggered: boolean;
   sns_published: boolean;
+  sms_published?: boolean;
+  email_published?: boolean;
   message: string;
+  preview_text?: string;
 }
 
 export interface AssistantResponse {

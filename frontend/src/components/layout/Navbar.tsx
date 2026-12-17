@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { NavLink } from 'react-router-dom';
-import { Bell, Menu, MessageCircle, RefreshCw, Settings, Wind, X } from 'lucide-react';
+import { Bell, Menu, MessageCircle, RefreshCw, Settings, User, Wind, X } from 'lucide-react';
 import { useAppContext } from '../../contexts/AppContext';
 import { ThemeToggle } from './ThemeToggle';
 
@@ -14,15 +14,20 @@ const NAV_LINKS = [
 ];
 
 export function Navbar() {
-  const { theme, setTheme, loading, refresh, selectedLocation } = useAppContext();
+  const {
+    theme,
+    setTheme,
+    loading,
+    refresh,
+    selectedLocation,
+    userProfile,
+    setLoginModalOpen,
+    visibleAlertEvaluations,
+  } = useAppContext();
   const [mobileOpen, setMobileOpen] = useState(false);
+  const triggeredCount = visibleAlertEvaluations.filter((e) => e.triggered).length;
 
-  const trimClass =
-    theme === 'christmas'
-      ? 'christmas-header-trim'
-      : theme === 'winter'
-        ? 'winter-header-trim'
-        : '';
+  const trimClass = theme === 'festive' ? 'festive-header-trim' : '';
 
   return (
     <header
@@ -41,14 +46,9 @@ export function Navbar() {
             <span className="text-base font-bold tracking-tight">Clear Air Window</span>
           </NavLink>
 
-          {theme === 'christmas' && (
-            <span className="hidden rounded-full bg-[#fef2f2] px-2.5 py-0.5 text-[11px] font-semibold text-[#b91c1c] ring-1 ring-[#fecaca] sm:inline-block">
-              Christmas · Dec 25
-            </span>
-          )}
-          {theme === 'winter' && (
-            <span className="hidden rounded-full bg-[var(--accent-soft)] px-2.5 py-0.5 text-[11px] font-semibold text-[var(--accent)] ring-1 ring-[var(--accent-border)] sm:inline-block">
-              Winter Frost
+          {theme === 'festive' && (
+            <span className="hidden rounded-full bg-gradient-to-r from-[#eff6ff] via-[#f0fdf4] to-[#fef2f2] px-2.5 py-0.5 text-[11px] font-semibold text-[#166534] ring-1 ring-[#86efac] sm:inline-block">
+              ❄️ Winter · Christmas 🎄
             </span>
           )}
         </div>
@@ -89,7 +89,7 @@ export function Navbar() {
             aria-label="Alerts and settings"
             title="Alerts & Settings"
             className={({ isActive }) =>
-              `inline-flex h-8 w-8 items-center justify-center rounded-[10px] border transition ${
+              `relative inline-flex h-8 w-8 items-center justify-center rounded-[10px] border transition ${
                 isActive
                   ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent)]'
                   : 'border-[var(--border-subtle)] bg-[var(--bg-surface-alt)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
@@ -97,7 +97,25 @@ export function Navbar() {
             }
           >
             <Bell className="h-3.5 w-3.5" aria-hidden="true" />
+            {triggeredCount > 0 && (
+              <span
+                className="absolute -right-1 -top-1 inline-flex h-4 min-w-[16px] items-center justify-center rounded-full bg-[#16A34A] px-1 text-[10px] font-bold text-white"
+                aria-label={`${triggeredCount} active alert`}
+              >
+                {triggeredCount}
+              </span>
+            )}
           </NavLink>
+
+          <button
+            type="button"
+            onClick={() => setLoginModalOpen(true)}
+            aria-label={userProfile ? `Account profile for ${userProfile.first_name}` : 'Sign in or set profile'}
+            className="hidden h-8 items-center gap-1.5 rounded-[10px] border border-[var(--border-subtle)] bg-[var(--bg-surface-alt)] px-2.5 text-xs font-medium text-[var(--text-primary)] transition hover:bg-[var(--bg-surface-soft)] sm:inline-flex"
+          >
+            <User className="h-3.5 w-3.5 text-[var(--accent)]" aria-hidden="true" />
+            <span>{userProfile ? userProfile.first_name : 'Sign In'}</span>
+          </button>
 
           <NavLink
             to="/settings"
@@ -167,8 +185,18 @@ export function Navbar() {
             </NavLink>
           </nav>
 
-          <div className="mt-3 flex items-center justify-between border-t border-[var(--border-subtle)] pt-3 sm:hidden">
-            <span className="text-xs text-[var(--text-secondary)]">Theme</span>
+          <div className="mt-3 flex flex-wrap items-center justify-between gap-3 border-t border-[var(--border-subtle)] pt-3 sm:hidden">
+            <button
+              type="button"
+              onClick={() => {
+                setMobileOpen(false);
+                setLoginModalOpen(true);
+              }}
+              className="inline-flex h-8 items-center gap-1.5 rounded-[10px] border border-[var(--border-subtle)] bg-[var(--bg-surface-alt)] px-3 text-xs font-semibold text-[var(--text-primary)]"
+            >
+              <User className="h-3.5 w-3.5 text-[var(--accent)]" aria-hidden="true" />
+              <span>{userProfile ? `${userProfile.first_name}'s Account` : 'Sign In / Google ID'}</span>
+            </button>
             <ThemeToggle theme={theme} onChange={setTheme} />
           </div>
         </div>

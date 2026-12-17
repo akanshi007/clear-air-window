@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { motion } from 'framer-motion';
 import { useAppContext } from '../../contexts/AppContext';
+import { LoginModal } from '../auth/LoginModal';
 import { SnowfallOverlay } from '../SnowfallOverlay';
 import { Footer } from './Footer';
 import { Navbar } from './Navbar';
@@ -10,7 +11,7 @@ export function MainLayout({ children }: { children: ReactNode }) {
 
   return (
     <div className="relative flex min-h-screen flex-col bg-[var(--bg-canvas)] text-[var(--text-primary)]">
-      {(theme === 'winter' || theme === 'christmas') && <SnowfallOverlay variant={theme} />}
+      {theme === 'festive' && <SnowfallOverlay />}
 
       <div className="relative z-10 flex min-h-screen flex-col">
         <Navbar />
@@ -26,6 +27,8 @@ export function MainLayout({ children }: { children: ReactNode }) {
 
         <Footer />
       </div>
+
+      <LoginModal />
     </div>
   );
 }

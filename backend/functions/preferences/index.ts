@@ -1,6 +1,12 @@
 import type { APIGatewayProxyEvent, APIGatewayProxyResult } from 'aws-lambda';
 import { getPreferencesStore } from '../../shared/store/preferencesStore.js';
-import type { ActivityType, LocationPoint, SavedLocation, UserPreferences } from '../../shared/types/domain.js';
+import type {
+  ActivityType,
+  LocationPoint,
+  SavedLocation,
+  UserPreferences,
+  UserProfile,
+} from '../../shared/types/domain.js';
 import { errorResponse, okResponse } from '../../shared/utils/response.js';
 import { parseDurationHours, parseUserId, ValidationError } from '../../shared/utils/validation.js';
 
@@ -49,6 +55,24 @@ function sanitizeLocation(raw: unknown): LocationPoint | null {
     lat,
     lon,
     timezone: typeof obj.timezone === 'string' ? obj.timezone : undefined,
+  };
+}
+
+function sanitizeProfile(raw: unknown): UserProfile | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const obj = raw as Record<string, unknown>;
+  const firstName = typeof obj.first_name === 'string' ? obj.first_name.trim() : '';
+  const lastName = typeof obj.last_name === 'string' ? obj.last_name.trim() : '';
+  const email = typeof obj.email === 'string' ? obj.email.trim() : '';
+  const mobile = typeof obj.mobile === 'string' ? obj.mobile.trim() : '';
+  const authProvider = obj.auth_provider === 'google' ? 'google' : 'form';
+  if (!firstName || !email) return null;
+  return {
+    first_name: firstName.slice(0, 60),
+    last_name: lastName.slice(0, 60),
+    email: email.slice(0, 120),
+    mobile: mobile ? mobile.slice(0, 24) : undefined,
+    auth_provider: authProvider,
   };
 }
 
@@ -127,8 +151,14 @@ export async function handler(event: APIGatewayProxyEvent): Promise<APIGatewayPr
           ? sanitizeLocation(body.preferred_location)
           : existing.preferred_location;
 
+      const profile =
+        body.profile !== undefined
+          ? sanitizeProfile(body.profile)
+          : existing.profile ?? null;
+
       const updated: UserPreferences = {
         user_id: userId,
+        profile,
         preferred_location: preferredLocation,
         activity_type: activityType,
         activity_duration: activityDuration,

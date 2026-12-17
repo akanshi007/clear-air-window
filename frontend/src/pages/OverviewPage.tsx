@@ -1,4 +1,5 @@
 import { useAppContext } from '../contexts/AppContext';
+import { ActivityAlertBanner } from '../components/alerts/ActivityAlertBanner';
 import { AQIHero } from '../components/aqi/AQIHero';
 import { PollutantGrid } from '../components/aqi/PollutantGrid';
 import { WeatherStrip } from '../components/aqi/WeatherStrip';
@@ -25,11 +26,18 @@ export function OverviewPage() {
     loading,
     error,
     refresh,
+    visibleAlertEvaluations,
+    dismissAlertEvaluation,
   } = useAppContext();
 
   return (
     <div className="space-y-12">
       <LocationHeader />
+
+      <ActivityAlertBanner
+        evaluations={visibleAlertEvaluations}
+        onDismiss={dismissAlertEvaluation}
+      />
 
       {loading && <LoadingSkeleton />}
 

@@ -94,11 +94,23 @@ export async function handler(event: APIGatewayProxyEvent): Promise<APIGatewayPr
         typeof body.notification_destination === 'string' && body.notification_destination.trim()
           ? body.notification_destination.trim()
           : 'in-app';
+      const mobileDestination =
+        typeof body.mobile_destination === 'string' && body.mobile_destination.trim()
+          ? body.mobile_destination.trim()
+          : undefined;
+      const condition = body.condition === 'below' ? 'below' : 'above';
+      const activityName =
+        typeof body.activity_name === 'string' && body.activity_name.trim()
+          ? body.activity_name.trim().slice(0, 60)
+          : undefined;
 
       const snsOutcome =
-        destination !== 'in-app'
-          ? await subscribeDestinationToSns(destination)
-          : { mode: 'local' as const, subscriptionArn: null };
+        destination !== 'in-app' || mobileDestination
+          ? await subscribeDestinationToSns(
+              destination !== 'in-app' ? destination : undefined,
+              mobileDestination
+            )
+          : { mode: 'local' as const, emailSubscriptionArn: null, smsSubscriptionArn: null };
 
       const rule: AlertRule = {
         alert_id: randomUUID(),
@@ -107,10 +119,14 @@ export async function handler(event: APIGatewayProxyEvent): Promise<APIGatewayPr
         lat,
         lon,
         pollutant,
+        condition,
+        activity_name: activityName,
         threshold: Math.round(threshold),
         enabled: body.enabled === undefined ? true : Boolean(body.enabled),
         notification_destination: destination,
-        sns_subscription_arn: snsOutcome.subscriptionArn,
+        mobile_destination: mobileDestination,
+        sns_subscription_arn: snsOutcome.emailSubscriptionArn,
+        sms_subscription_arn: snsOutcome.smsSubscriptionArn,
         last_triggered_at: null,
         created_at: new Date().toISOString(),
       };

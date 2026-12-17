@@ -46,7 +46,7 @@ test('health handler reports AWS integration readiness', async () => {
   assert.equal(json.data.aws_integrations.bedrock_assistant, 'local-fallback');
 });
 
-test('preferences handler saves and retrieves user preferences cleanly', async () => {
+test('preferences handler saves and retrieves user preferences and profile cleanly', async () => {
   const saveRes = await preferencesHandler(
     makeEvent(
       'POST',
@@ -54,6 +54,13 @@ test('preferences handler saves and retrieves user preferences cleanly', async (
       {},
       {
         user_id: 'tester-1',
+        profile: {
+          first_name: 'Hitesh',
+          last_name: 'Kumar',
+          email: 'hitesh@example.com',
+          mobile: '9876543210',
+          auth_provider: 'form',
+        },
         activity_type: 'Run',
         activity_duration: 1,
         pm25_threshold: 45,
@@ -70,8 +77,17 @@ test('preferences handler saves and retrieves user preferences cleanly', async (
   );
   assert.equal(getRes.statusCode, 200);
   const parsed = JSON.parse(getRes.body) as {
-    data: { preferences: { activity_type: string; activity_duration: number; pm25_threshold: number } };
+    data: {
+      preferences: {
+        profile: { first_name: string; mobile: string };
+        activity_type: string;
+        activity_duration: number;
+        pm25_threshold: number;
+      };
+    };
   };
+  assert.equal(parsed.data.preferences.profile.first_name, 'Hitesh');
+  assert.equal(parsed.data.preferences.profile.mobile, '9876543210');
   assert.equal(parsed.data.preferences.activity_type, 'Run');
   assert.equal(parsed.data.preferences.activity_duration, 1);
   assert.equal(parsed.data.preferences.pm25_threshold, 45);

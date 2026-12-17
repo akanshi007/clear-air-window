@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Bookmark, CheckCircle2, Trash2 } from 'lucide-react';
+import { Bookmark, CheckCircle2, LogOut, Mail, Phone, Trash2, UserCheck } from 'lucide-react';
 import { useAppContext } from '../contexts/AppContext';
 import { savePreferences } from '../services/apiClient';
 import type { SavedLocation } from '../types/api';
@@ -17,6 +17,9 @@ export function SettingsPage() {
     removeLocation,
     duration,
     setDuration,
+    userProfile,
+    setLoginModalOpen,
+    signOutProfile,
   } = useAppContext();
 
   const [saveTag, setSaveTag] = useState<SavedLocation['tag']>('Home');
@@ -47,16 +50,77 @@ export function SettingsPage() {
         </p>
       </div>
 
+      {/* Account & Notification Contact */}
+      <section className="space-y-4 rounded-[20px] bg-[var(--bg-surface)] p-6">
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <div className="space-y-1">
+            <div className="flex items-center gap-2">
+              <h2 className="text-base font-semibold text-[var(--text-primary)]">
+                Account &amp; Notification Profile
+              </h2>
+              {userProfile && (
+                <span className="rounded-full bg-[var(--accent-soft)] px-2.5 py-0.5 text-[11px] font-semibold text-[var(--accent)]">
+                  {userProfile.auth_provider === 'google' ? 'Google ID' : 'Personal Account'}
+                </span>
+              )}
+            </div>
+            {userProfile ? (
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-[var(--text-secondary)]">
+                <span className="inline-flex items-center gap-1 font-semibold text-[var(--text-primary)]">
+                  <UserCheck className="h-3.5 w-3.5 text-[var(--accent)]" aria-hidden="true" />
+                  {userProfile.first_name} {userProfile.last_name}
+                </span>
+                <span className="inline-flex items-center gap-1">
+                  <Mail className="h-3.5 w-3.5" aria-hidden="true" />
+                  {userProfile.email}
+                </span>
+                {userProfile.mobile && (
+                  <span className="inline-flex items-center gap-1">
+                    <Phone className="h-3.5 w-3.5" aria-hidden="true" />
+                    {userProfile.mobile}
+                  </span>
+                )}
+              </div>
+            ) : (
+              <p className="text-xs text-[var(--text-secondary)]">
+                Sign in with your name, mobile number, and email (or Google ID) to personalize AI replies and SMS/Email alerts.
+              </p>
+            )}
+          </div>
+
+          <div className="flex items-center gap-2">
+            {userProfile && (
+              <button
+                type="button"
+                onClick={() => void signOutProfile()}
+                className="inline-flex h-9 items-center gap-1.5 rounded-[10px] border border-[var(--high-border)] bg-[var(--high-bg)] px-3 text-xs font-semibold text-[var(--high-text)]"
+              >
+                <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
+                Sign Out
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => setLoginModalOpen(true)}
+              className="inline-flex h-9 items-center gap-1.5 rounded-[10px] bg-[var(--accent)] px-4 text-xs font-semibold text-[var(--accent-ink)] hover:bg-[var(--accent-hover)]"
+            >
+              <UserCheck className="h-3.5 w-3.5" aria-hidden="true" />
+              {userProfile ? 'Edit Profile' : 'Sign In / Google ID'}
+            </button>
+          </div>
+        </div>
+      </section>
+
       {/* Appearance & Duration */}
       <section className="space-y-5 rounded-[20px] bg-[var(--bg-surface)] p-6">
         <div className="flex flex-wrap items-center justify-between gap-4 border-b border-[var(--border-subtle)] pb-5">
           <div>
             <h2 className="text-base font-semibold text-[var(--text-primary)]">Visual Theme</h2>
             <p className="text-xs text-[var(--text-secondary)]">
-              Switch between Light, Winter Frost, Christmas (Dec 25), or Dark mode.
+              Switch between Light, Dark, or Winter · Christmas festive mode.
             </p>
           </div>
-          <ThemeToggle theme={theme} onChange={setTheme} />
+          <ThemeToggle theme={theme} onChange={setTheme} showLabelsAlways />
         </div>
 
         <div className="flex flex-wrap items-center justify-between gap-4">
@@ -162,7 +226,7 @@ export function SettingsPage() {
       </section>
 
       {/* Amazon SNS & DynamoDB Alerts */}
-      <AwsAlertsPanel location={selectedLocation} defaultThreshold={60} />
+      <AwsAlertsPanel location={selectedLocation} defaultThreshold={150} />
     </div>
   );
 }

@@ -16,21 +16,16 @@ const FLAKES = [
   { left: '97%', delay: '2.0s', duration: '14s', size: 4 },
 ];
 
-export function SnowfallOverlay({ variant }: { variant: 'winter' | 'christmas' }) {
+export function SnowfallOverlay() {
   return (
     <div
       aria-hidden="true"
       className="snowfall-layer pointer-events-none fixed inset-0 z-0 overflow-hidden"
     >
       {FLAKES.map((flake, idx) => {
-        const bg =
-          variant === 'christmas'
-            ? idx % 4 === 0
-              ? '#dc2626'
-              : idx % 4 === 2
-                ? '#16a34a'
-                : '#e2e8f0'
-            : '#60a5fa';
+        const isCrimson = idx % 5 === 0;
+        const isEvergreen = idx % 5 === 3;
+        const bg = isCrimson ? '#dc2626' : isEvergreen ? '#16a34a' : '#7dd3fc';
         return (
           <span
             key={idx}
@@ -40,7 +35,7 @@ export function SnowfallOverlay({ variant }: { variant: 'winter' | 'christmas' }
               width: `${flake.size}px`,
               height: `${flake.size}px`,
               backgroundColor: bg,
-              boxShadow: variant === 'winter' ? '0 0 4px rgba(255,255,255,0.9)' : undefined,
+              boxShadow: !isCrimson && !isEvergreen ? '0 0 6px rgba(255,255,255,0.95)' : undefined,
               animationDelay: flake.delay,
               animationDuration: flake.duration,
             }}

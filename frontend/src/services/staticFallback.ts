@@ -1,5 +1,6 @@
 import type {
   AirQualityResponseData,
+  AlertCondition,
   AlertEvaluationItem,
   AlertPollutant,
   AlertRule,
@@ -390,15 +391,20 @@ export function fallbackSaveAlert(input: {
   lat: number;
   lon: number;
   pollutant: AlertPollutant;
+  condition?: AlertCondition;
+  activity_name?: string;
   threshold: number;
   notification_destination: string;
+  mobile_destination?: string;
 }): AlertRule {
   const list = fallbackListAlerts();
   const rule: AlertRule = {
     alert_id: crypto.randomUUID(),
     ...input,
+    condition: input.condition ?? 'below',
     enabled: true,
     sns_subscription_arn: null,
+    sms_subscription_arn: null,
     last_triggered_at: null,
     created_at: new Date().toISOString(),
   };
@@ -419,18 +425,36 @@ export async function fallbackEvaluateAlerts(): Promise<AlertEvaluationItem[]> {
   for (const r of rules) {
     const aq = await fallbackAirQuality(r.lat, r.lon, r.location_name);
     const val = r.pollutant === 'pm2_5' ? aq.data.current.pm2_5 : r.pollutant === 'pm10' ? aq.data.current.pm10 : aq.data.current.us_aqi;
-    const triggered = val !== null && val > r.threshold;
+    const condition: AlertCondition = r.condition ?? 'above';
+    const triggered = val !== null && (condition === 'below' ? val < r.threshold : val > r.threshold);
+    const metric = r.pollutant === 'pm2_5' ? 'PM2.5' : r.pollutant === 'pm10' ? 'PM10' : 'US AQI';
+    const activity = r.activity_name?.trim() || 'your activity';
+    const preview =
+      triggered && val !== null
+        ? condition === 'below'
+          ? `Clear Air Window — Right Time Alert!\nGood news! Now is a great time for ${activity} in ${r.location_name}. ${metric} is ${val.toFixed(1)} (below ${r.threshold}).`
+          : `Clear Air Window — Air Alert\nHeads up for ${activity} in ${r.location_name}: ${metric} is ${val.toFixed(1)} (above ${r.threshold}).`
+        : undefined;
     out.push({
       alert_id: r.alert_id,
       location_name: r.location_name,
+      activity_name: r.activity_name,
       pollutant: r.pollutant,
+      condition,
       threshold: r.threshold,
       current_value: val,
       triggered,
       sns_published: false,
+      sms_published: false,
+      email_published: false,
+      preview_text: preview,
       message: triggered
-        ? `${r.pollutant.toUpperCase()} (${val?.toFixed(1)}) exceeded ${r.threshold} in ${r.location_name}.`
-        : `${r.pollutant.toUpperCase()} (${val?.toFixed(1) ?? 'N/A'}) is within ${r.threshold} in ${r.location_name}.`,
+        ? condition === 'below'
+          ? `Right time for ${activity}! ${metric} in ${r.location_name} is ${val?.toFixed(1)} (below your ${r.threshold} goal).`
+          : `Caution for ${activity}: ${metric} in ${r.location_name} is ${val?.toFixed(1)} (above ${r.threshold}).`
+        : condition === 'below'
+          ? `Waiting: ${metric} in ${r.location_name} is ${val?.toFixed(1) ?? 'N/A'} (goal: below ${r.threshold} for ${activity}).`
+          : `${metric} in ${r.location_name} (${val?.toFixed(1) ?? 'N/A'}) is safely within ${r.threshold}.`,
     });
   }
   return out;
@@ -442,7 +466,8 @@ export async function fallbackAskAssistant(
   lon: number,
   name: string,
   duration: 1 | 2 | 3,
-  language: 'auto' | 'en' | 'hi' = 'auto'
+  language: 'auto' | 'en' | 'hi' = 'auto',
+  userName?: string
 ): Promise<{ data: AssistantResponse; meta: ApiMeta }> {
   const [aq, rec] = await Promise.all([
     fallbackAirQuality(lat, lon, name),
@@ -462,34 +487,36 @@ export async function fallbackAskAssistant(
   const temp = aq.data.weather.temperature_2m !== null ? `${aq.data.weather.temperature_2m.toFixed(1)}°C` : 'N/A';
   const wind = aq.data.weather.wind_speed_10m !== null ? `${aq.data.weather.wind_speed_10m.toFixed(1)} km/h` : 'N/A';
   const slot = top ? `${top.start.slice(11, 16)} to ${top.end.slice(11, 16)} (${top.average_pm25.toFixed(1)} µg/m³)` : '';
+  const greetHi = userName ? `${userName} जी 🌸` : 'दोस्त 🌸';
+  const greetEn = userName ? `Hi ${userName}` : 'Hey there';
 
   let answer: string;
   if (isHindi) {
     if (/बच्च|खेल|bachch|kid|child|play/.test(q)) {
       answer =
         aqiNum !== null && aqiNum > 150
-          ? `${name} में अभी US AQI ${aqi} है, इसलिए बच्चों के लिए अभी घर के अंदर खेलना बेहतर है।${slot ? ` सबसे साफ समय ${slot} रहेगा।` : ''}`
-          : `${name} में अभी US AQI ${aqi} है। बच्चे बाहर खेल सकते हैं${slot ? `, सबसे अच्छा समय ${slot} रहेगा` : ''}।`;
+          ? `${greetHi}, ${name} में अभी US AQI ${aqi} थोड़ा भारी है 🌫️, इसलिए बच्चों के लिए अभी घर में प्यार से खेलना ज़्यादा सुरक्षित रहेगा 🧸।${slot ? ` सबसे साफ समय ${slot} रहेगा 🌿।` : ''}`
+          : `${greetHi}, अच्छी खबर है! ${name} में US AQI ${aqi} है, तो बच्चे खुशी से बाहर खेल सकते हैं 🎈☀️${slot ? ` — सबसे ताज़ा समय ${slot} रहेगा 🌿` : ''}।`;
     } else if (/बुजुर्ग|दादा|दादी|bujurg|elder|senior/.test(q)) {
-      answer = `${name} में अभी US AQI ${aqi} और तापमान ${temp} है। बुजुर्ग हल्की सैर के लिए${slot ? ` ${slot} का समय चुन सकते हैं` : ' बाहर जा सकते हैं'}।`;
+      answer = `${greetHi}, ${name} में अभी US AQI ${aqi} और तापमान ${temp} है 🌤️। बुजुर्ग आराम से टहलने के लिए${slot ? ` ${slot} का साफ समय चुन सकते हैं 🚶🏽‍♂️🌿` : ' हल्का टहल सकते हैं 🌸'}।`;
     } else if (/पार्टी|party|picnic|पिकनिक/.test(q)) {
-      answer = `${name} में पार्टी के लिए तापमान ${temp} और PM2.5 ${pm} है।${aqiNum !== null && aqiNum > 150 ? ' हवा भारी होने से इनडोर जगह बेहतर रहेगी।' : ' मौसम ठीक है।'}`;
+      answer = `${name} में पार्टी के लिए तापमान ${temp} और PM2.5 ${pm} है 🎉।${aqiNum !== null && aqiNum > 150 ? ' हवा भारी होने से इनडोर या ढकी जगह ज़्यादा आरामदायक रहेगी ✨।' : ' मौसम प्यारा और मज़ेदार लग रहा है ✨🌸।'}`;
     } else {
-      answer = `${name} में अभी PM2.5 स्तर ${pm}, US AQI ${aqi} और तापमान ${temp} है।${slot ? ` बाहर जाने के लिए सबसे साफ समय ${slot} है।` : ''}`;
+      answer = `${greetHi}, ${name} में अभी PM2.5 स्तर ${pm}, US AQI ${aqi} और तापमान ${temp} है 🌤️।${slot ? ` बाहर जाने के लिए सबसे प्यारा और साफ समय ${slot} है 🌿✨।` : ''}`;
     }
   } else if (/kid|child|play|park/.test(q)) {
     answer =
       aqiNum !== null && aqiNum > 150
-        ? `Air quality in ${name} is Unhealthy (US AQI ${aqi}), so indoor play is safer for kids right now.${slot ? ` If going out briefly, ${slot} is cleanest.` : ''}`
-        : `Air quality in ${name} is ${aq.data.current.us_aqi_category.label} (US AQI ${aqi}). Kids can play outside${slot ? `, with ${slot} being cleanest` : ''}.`;
+        ? `${greetEn} 💙, air quality in ${name} is ${aq.data.current.us_aqi_category.label} (US AQI ${aqi}) 🌫️, so cozy indoor play is kinder on little lungs right now 🧸.${slot ? ` If going out briefly, ${slot} looks cleanest 🌿.` : ''}`
+        : `Good news${userName ? `, ${userName}` : ''}! 🌿 Air quality in ${name} is ${aq.data.current.us_aqi_category.label} (US AQI ${aqi}) ☀️. Kids can happily play outside${slot ? `, with ${slot} being cleanest ✨` : ''}!`;
   } else if (/elder|senior|grandparent/.test(q)) {
-    answer = `In ${name}, US AQI is ${aqi} and temperature is ${temp}. For elderly walks,${slot ? ` ${slot} is the cleanest window` : ' take it easy outdoors'}.`;
+    answer = `${greetEn} 🌸, in ${name}, US AQI is ${aqi} and temperature is ${temp}. For elderly family members,${slot ? ` ${slot} is the calmest, cleanest window for a gentle walk 🚶🏽‍♂️🌿` : ' a short, easy stroll works nicely ✨'}.`;
   } else if (/party|picnic|rooftop|event/.test(q)) {
-    answer = `In ${name}, temperature is ${temp} and PM2.5 is ${pm} (US AQI ${aqi}).${aqiNum !== null && aqiNum > 150 ? ' An indoor or covered space is more comfortable.' : ' Conditions look okay for a gathering.'}`;
+    answer = `Sounds lovely! 🎉 In ${name}, temperature is ${temp} and PM2.5 is ${pm} (US AQI ${aqi}) 🌤️.${aqiNum !== null && aqiNum > 150 ? ' A cozy indoor or covered space would be much more comfortable right now ✨.' : ' Conditions look bright and welcoming for your gathering ✨🌸!'}`;
   } else if (/weather|rain|cold|temp|jacket/.test(q)) {
-    answer = `${name} is currently ${temp} with ${aq.data.weather.relative_humidity_2m ?? 'N/A'}% humidity and wind at ${wind}.`;
+    answer = `${name} is currently ${temp} 🌡️ with ${aq.data.weather.relative_humidity_2m ?? 'N/A'}% humidity and wind at ${wind} 💨.`;
   } else {
-    answer = `${name} currently has PM2.5 at ${pm} (US AQI ${aqi}, ${aq.data.current.us_aqi_category.label}) and temperature ${temp}.${slot ? ` The cleanest ${duration}-hour window today is ${slot}.` : ''}`;
+    answer = `${greetEn} 🌸, ${name} currently has PM2.5 at ${pm} (US AQI ${aqi}, ${aq.data.current.us_aqi_category.label}) and temperature ${temp} 🌤️.${slot ? ` The cleanest ${duration}-hour window today is ${slot} 🌿✨.` : ''}`;
   }
   return {
     data: {

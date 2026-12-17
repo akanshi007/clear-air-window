@@ -203,30 +203,54 @@ export async function evaluateAlertRules(rules: AlertRule[]): Promise<AlertEvalu
           ? bundle.current.pm10
           : bundle.current.us_aqi;
 
+    const condition = rule.condition ?? 'above';
     const triggered =
-      currentValue !== null && Number.isFinite(currentValue) && currentValue > rule.threshold;
+      currentValue !== null &&
+      Number.isFinite(currentValue) &&
+      (condition === 'below' ? currentValue < rule.threshold : currentValue > rule.threshold);
 
-    let snsPublished = false;
+    let emailPublished = false;
+    let smsPublished = false;
+    let previewText: string | undefined;
+
     if (triggered && currentValue !== null) {
       await recordMetric('AlertsTriggered');
-      snsPublished = await publishAlertToSns(rule, currentValue);
+      const outcome = await publishAlertToSns(rule, currentValue);
+      emailPublished = outcome.emailPublished;
+      smsPublished = outcome.smsPublished;
+      previewText = outcome.previewText;
       await store.put({
         ...rule,
         last_triggered_at: new Date().toISOString(),
       });
     }
 
+    const metricName =
+      rule.pollutant === 'pm2_5' ? 'PM2.5' : rule.pollutant === 'pm10' ? 'PM10' : 'US AQI';
+    const activity = rule.activity_name?.trim() || 'your activity';
+
+    const message = triggered
+      ? condition === 'below'
+        ? `Right time for ${activity}! ${metricName} in ${rule.location_name} is ${currentValue?.toFixed(1)} (below your ${rule.threshold} goal).`
+        : `Caution for ${activity}: ${metricName} in ${rule.location_name} is ${currentValue?.toFixed(1)} (above ${rule.threshold}).`
+      : condition === 'below'
+        ? `Waiting: ${metricName} in ${rule.location_name} is ${currentValue !== null ? currentValue.toFixed(1) : 'N/A'} (goal: below ${rule.threshold} for ${activity}).`
+        : `${metricName} in ${rule.location_name} (${currentValue !== null ? currentValue.toFixed(1) : 'N/A'}) is safely within ${rule.threshold}.`;
+
     results.push({
       alert_id: rule.alert_id,
       location_name: rule.location_name,
+      activity_name: rule.activity_name,
       pollutant: rule.pollutant,
+      condition,
       threshold: rule.threshold,
       current_value: currentValue,
       triggered,
-      sns_published: snsPublished,
-      message: triggered
-        ? `${rule.pollutant.toUpperCase()} (${currentValue?.toFixed(1)}) exceeded threshold ${rule.threshold} in ${rule.location_name}.`
-        : `${rule.pollutant.toUpperCase()} (${currentValue !== null ? currentValue.toFixed(1) : 'N/A'}) is within threshold ${rule.threshold} in ${rule.location_name}.`,
+      sns_published: emailPublished || smsPublished,
+      email_published: emailPublished,
+      sms_published: smsPublished,
+      message,
+      preview_text: previewText,
     });
   }
 

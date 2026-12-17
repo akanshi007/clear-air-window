@@ -69,16 +69,17 @@ const QUICK_QUESTIONS_HI = [
 ];
 
 export function AiChatPage() {
-  const { selectedLocation: location, duration } = useAppContext();
+  const { selectedLocation: location, duration, userProfile } = useAppContext();
   const inputId = useId();
   const [chatLang, setChatLang] = useState<ChatLanguagePref>('auto');
   const [lastDetectedLang, setLastDetectedLang] = useState<'en' | 'hi'>('en');
+  const greetingName = userProfile?.first_name ? ` ${userProfile.first_name}` : '';
   const [messages, setMessages] = useState<ChatMessage[]>([
     {
       id: 'welcome',
       role: 'assistant',
       language: 'en',
-      text: `Hi! Ask me anything about ${location.name}'s air quality in English or Hindi (हिंदी). Type for a text reply, or tap Speak to ask by voice and hear the answer out loud.`,
+      text: `Hi${greetingName}! 🌸 I'm your gentle Clear Air companion for ${location.name} 🌿. Ask me in English or हिंदी about kids' playtime 🧸, elderly walks 👵🏽, parties 🎉, or weather 🌤️ — type for a text reply, or tap Speak 🎙️ and I'll talk back!`,
     },
   ]);
   const [input, setInput] = useState('');
@@ -100,12 +101,12 @@ export function AiChatPage() {
         language: chatLang === 'hi' ? 'hi' : 'en',
         text:
           chatLang === 'hi'
-            ? `नमस्ते! ${location.name} की हवा के बारे में हिंदी या अंग्रेजी में पूछें। लिखकर पूछने पर टेक्स्ट में जवाब मिलेगा, और बोलकर पूछने पर आवाज़ में भी उत्तर मिलेगा।`
-            : `Hi! Ask me anything about ${location.name}'s air quality in English or Hindi (हिंदी). Type for a text reply, or tap Speak to ask by voice and hear the answer out loud.`,
+            ? `नमस्ते${greetingName ? ` ${greetingName} जी` : ''}! 🌸 ${location.name} की हवा और मौसम के बारे में हिंदी या अंग्रेजी में प्यार से पूछें 🌿। लिखकर टेक्स्ट जवाब लें, या 'बोलें' दबाकर आवाज़ में उत्तर सुनें 🎙️✨।`
+            : `Hi${greetingName}! 🌸 I'm your gentle Clear Air companion for ${location.name} 🌿. Ask me in English or हिंदी about kids' playtime 🧸, elderly walks 👵🏽, parties 🎉, or weather 🌤️ — type for a text reply, or tap Speak 🎙️ and I'll talk back!`,
       },
     ]);
     stopSpeaking();
-  }, [location.name, location.lat, location.lon]);
+  }, [location.name, location.lat, location.lon, userProfile?.first_name]);
 
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
@@ -131,11 +132,18 @@ export function AiChatPage() {
     if (!ttsSupported) return;
     window.speechSynthesis.cancel();
 
-    const isHindi = langHint === 'hi' || /[\u0900-\u097F]/.test(text);
+    const cleanSpeechText = text
+      .replace(/\p{Extended_Pictographic}/gu, '')
+      .replace(/\uFE0F/gu, '')
+      .replace(/\s+/g, ' ')
+      .trim();
+    if (!cleanSpeechText) return;
+
+    const isHindi = langHint === 'hi' || /[\u0900-\u097F]/.test(cleanSpeechText);
     const targetBcp47 = isHindi ? 'hi-IN' : 'en-IN';
-    const utterance = new SpeechSynthesisUtterance(text);
+    const utterance = new SpeechSynthesisUtterance(cleanSpeechText);
     utterance.lang = targetBcp47;
-    utterance.rate = 1;
+    utterance.rate = 0.96;
 
     const voices = window.speechSynthesis.getVoices();
     const matchedVoice =
@@ -184,6 +192,7 @@ export function AiChatPage() {
         duration,
         history,
         language: chatLang,
+        user_name: userProfile?.first_name,
       });
 
       const replyText = res.data.answer;
@@ -367,7 +376,7 @@ export function AiChatPage() {
         {loading && (
           <div className="flex justify-start">
             <div className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface-alt)] px-4 py-2.5 text-sm text-[var(--text-secondary)]">
-              {chatLang === 'hi' ? 'ताज़ा डेटा देख रहे हैं...' : 'Checking live forecast...'}
+              {chatLang === 'hi' ? 'प्यार से ताज़ा हवा और मौसम देख रहे हैं 🌸...' : 'Gently checking the live air & forecast ✨...'}
             </div>
           </div>
         )}

@@ -70,6 +70,11 @@ export async function handler(event: APIGatewayProxyEvent): Promise<APIGatewayPr
         ? body.language
         : 'auto';
 
+    const userName =
+      typeof body.user_name === 'string' && body.user_name.trim()
+        ? body.user_name.trim().slice(0, 40)
+        : undefined;
+
     const answer = await askPollutionAssistant({
       question,
       locationName,
@@ -78,6 +83,7 @@ export async function handler(event: APIGatewayProxyEvent): Promise<APIGatewayPr
       trendInsight,
       history,
       language,
+      userName,
     });
 
     return okResponse(answer, {

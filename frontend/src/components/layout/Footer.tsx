@@ -18,7 +18,7 @@ export function Footer() {
               </span>
               <span className="text-base font-bold">
                 Clear Air Window
-                {theme === 'christmas' ? ' · Merry Christmas' : theme === 'winter' ? ' · Winter' : ''}
+                {theme === 'festive' ? ' · Winter & Christmas' : ''}
               </span>
             </div>
             <p className="max-w-md text-xs leading-relaxed text-slate-300">

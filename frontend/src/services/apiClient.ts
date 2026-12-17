@@ -1,6 +1,7 @@
 import axios, { AxiosError, type Method } from 'axios';
 import type {
   AirQualityResponseData,
+  AlertCondition,
   AlertEvaluationItem,
   AlertPollutant,
   AlertRule,
@@ -263,8 +264,11 @@ export async function createAlertRule(payload: {
   lat: number;
   lon: number;
   pollutant: AlertPollutant;
+  condition?: AlertCondition;
+  activity_name?: string;
   threshold: number;
   notification_destination: string;
+  mobile_destination?: string;
 }): Promise<{ alert: AlertRule; sns_mode: string; initial_evaluation: AlertEvaluationItem | null; storage_mode: string }> {
   const userId = payload.user_id || 'default-user';
   try {
@@ -341,6 +345,7 @@ export async function askAssistant(payload: {
   duration: 1 | 2 | 3;
   history?: Array<{ role: 'user' | 'assistant'; text: string }>;
   language?: 'auto' | 'en' | 'hi';
+  user_name?: string;
 }): Promise<{ data: AssistantResponse; meta: ApiMeta }> {
   try {
     return await requestApi<AssistantResponse>('/api/assistant', 'POST', payload);
@@ -352,7 +357,8 @@ export async function askAssistant(payload: {
         payload.lon,
         payload.name,
         payload.duration,
-        payload.language
+        payload.language,
+        payload.user_name
       );
     }
     throw err;

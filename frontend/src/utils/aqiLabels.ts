@@ -1,6 +1,6 @@
 import type { UsAqiCategory } from '../types/api';
 
-export type AppTheme = 'light' | 'winter' | 'christmas' | 'dark';
+export type AppTheme = 'light' | 'dark' | 'festive';
 
 export interface AqiBadgeStyle {
   bg: string;
