@@ -42,12 +42,20 @@ function adaptLambda(lambdaFn: (event: APIGatewayProxyEvent) => Promise<APIGatew
 }
 
 app.get('/api/health', (_req, res) => {
+  const cacheStore = getCacheStore();
   res.json({
     success: true,
     data: {
       status: 'ok',
-      cache_mode: getCacheStore().mode,
+      cache_mode: cacheStore.mode,
       timestamp: new Date().toISOString(),
+    },
+    meta: {
+      source: 'Clear Air Window Local Dev Server',
+      data_type: 'model_forecast',
+      fetched_at: new Date().toISOString(),
+      cache_hit: false,
+      stale: false,
     },
   });
 });

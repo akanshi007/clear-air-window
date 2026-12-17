@@ -13,7 +13,7 @@ export async function handler(event: APIGatewayProxyEvent): Promise<APIGatewayPr
 
     const [{ bundle, meta }, cpcbStations] = await Promise.all([
       getAirQualityBundle(lat, lon),
-      includeStations ? fetchOptionalCpcbStations(query.city) : Promise.resolve([]),
+      includeStations ? fetchOptionalCpcbStations(query.city?.trim()) : Promise.resolve([]),
     ]);
 
     return okResponse(

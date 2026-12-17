@@ -40,6 +40,7 @@ export function fetchAirQuality(lat: number, lon: number, name: string, includeS
     lon: String(lon),
     name,
   });
+  params.set('city', name);
   if (includeStations) params.set('includeStations', 'true');
   return requestApi<AirQualityResponseData>(`/api/air-quality?${params.toString()}`);
 }

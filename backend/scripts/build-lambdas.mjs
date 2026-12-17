@@ -3,6 +3,7 @@ import { mkdirSync } from 'node:fs';
 import { resolve } from 'node:path';
 
 const functions = [
+  'get-health',
   'get-air-quality',
   'get-forecast',
   'get-recommendations',

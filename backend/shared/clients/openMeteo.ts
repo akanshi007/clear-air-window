@@ -99,7 +99,7 @@ export async function fetchOpenMeteoBundle(
   lon: number,
   ttlSeconds = Number(process.env.CACHE_TTL_SECONDS || 1800)
 ): Promise<AirQualityBundle> {
-  const timeoutMs = Number(process.env.UPSTREAM_TIMEOUT_MS || 8000);
+  const timeoutMs = Number(process.env.UPSTREAM_TIMEOUT_MS || 5000);
 
   const aqUrl = new URL('https://air-quality-api.open-meteo.com/v1/air-quality');
   aqUrl.searchParams.set('latitude', lat.toFixed(4));

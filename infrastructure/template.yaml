@@ -20,7 +20,7 @@ Globals:
       Variables:
         CACHE_TABLE_NAME: !Ref AirQualityCacheTable
         CACHE_TTL_SECONDS: '1800'
-        UPSTREAM_TIMEOUT_MS: '8000'
+        UPSTREAM_TIMEOUT_MS: '5000'
         DATA_GOV_API_KEY: !Ref DataGovApiKey
     LoggingConfig:
       LogFormat: JSON
@@ -59,6 +59,27 @@ Resources:
       TimeToLiveSpecification:
         AttributeName: expires_at
         Enabled: true
+
+  GetHealthFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: ../backend/
+      Handler: functions/get-health/index.handler
+      Events:
+        GetHealthApi:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref ClearAirApi
+            Path: /api/health
+            Method: GET
+    Metadata:
+      BuildMethod: esbuild
+      BuildProperties:
+        Minify: true
+        Target: es2022
+        Sourcemap: true
+        EntryPoints:
+          - functions/get-health/index.ts
 
   GetAirQualityFunction:
     Type: AWS::Serverless::Function
