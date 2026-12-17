@@ -82,7 +82,7 @@ export function Footer() {
           <div
             role="tablist"
             aria-label="Select pollutant or index scale"
-            className="flex snap-x snap-proximity items-center gap-1.5 overflow-x-auto rounded-2xl bg-black/25 p-1.5 ring-1 ring-white/10"
+            className="no-scrollbar flex snap-x snap-proximity items-center gap-1.5 overflow-x-auto rounded-2xl bg-black/25 p-1.5 ring-1 ring-white/10"
           >
             {AQI_SCALE_METRICS.map((metric, idx) => {
               const isSelected = metric.id === activeMetric.id;
@@ -105,7 +105,7 @@ export function Footer() {
                     });
                   }}
                   onKeyDown={(e) => handleTabKeyDown(e, idx)}
-                  className={`relative flex-none snap-start whitespace-nowrap rounded-xl px-3.5 py-2 text-xs font-semibold transition-colors sm:text-sm ${
+                  className={`relative min-h-[40px] flex-none snap-start whitespace-nowrap rounded-xl px-3.5 py-2 text-xs font-semibold transition-colors sm:text-sm ${
                     isSelected
                       ? 'bg-white/15 text-white after:absolute after:inset-x-3 after:bottom-0 after:border-b-[3px] after:border-[#A8E6CF]'
                       : 'text-slate-300 hover:bg-white/10 hover:text-white'
@@ -161,7 +161,7 @@ export function Footer() {
                 initial={prefersReducedMotion ? false : { opacity: 0, y: 6 }}
                 animate={{ opacity: 1, y: 0 }}
                 transition={prefersReducedMotion ? { duration: 0 } : { duration: 0.2, delay: idx * 0.03 }}
-                className={`group relative flex items-center gap-4 overflow-hidden rounded-2xl p-4 backdrop-blur-sm transition-colors ${
+                className={`group relative flex items-center gap-3.5 overflow-hidden rounded-2xl p-3.5 backdrop-blur-sm transition-colors sm:gap-4 sm:p-4 ${
                   isCurrentTier
                     ? 'bg-white/[0.13] ring-2 ring-white'
                     : 'bg-white/[0.07] ring-1 ring-white/10 hover:bg-white/[0.10]'
@@ -178,7 +178,7 @@ export function Footer() {
                 <img
                   src={tier.image}
                   alt={`Cartoon expression for ${tier.name} air quality (${rangeText} ${activeMetric.unit})`}
-                  className="aspect-square h-20 w-20 shrink-0 rounded-2xl border-2 object-cover object-top shadow-lg transition-transform duration-300 group-hover:scale-105 motion-reduce:transition-none sm:h-24 sm:w-24"
+                  className="aspect-square h-[72px] w-[72px] shrink-0 rounded-2xl border-2 object-cover object-top shadow-lg transition-transform duration-300 group-hover:scale-105 motion-reduce:transition-none sm:h-24 sm:w-24"
                   style={{ borderColor: tier.color }}
                 />
 

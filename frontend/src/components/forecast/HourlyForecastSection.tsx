@@ -67,10 +67,10 @@ export function HourlyForecastSection({
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
           {/* Horizon Selector */}
           <div
-            className="inline-flex rounded-[10px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-0.5 text-xs"
+            className="no-scrollbar inline-flex max-w-full overflow-x-auto rounded-[10px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-0.5 text-xs"
             role="group"
             aria-label="Forecast time range"
           >
@@ -79,7 +79,7 @@ export function HourlyForecastSection({
                 key={hrs}
                 type="button"
                 onClick={() => setHorizon(hrs)}
-                className={`rounded-[8px] px-3 py-1.5 font-medium transition ${
+                className={`min-h-[38px] flex-none whitespace-nowrap rounded-[8px] px-3 py-1.5 font-medium transition sm:min-h-0 ${
                   activeHorizon === hrs
                     ? 'bg-[var(--accent)] text-[var(--accent-ink)]'
                     : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
@@ -92,7 +92,7 @@ export function HourlyForecastSection({
 
           {/* Pollutant Selector */}
           <div
-            className="inline-flex rounded-[10px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-0.5 text-xs"
+            className="no-scrollbar inline-flex max-w-full overflow-x-auto rounded-[10px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-0.5 text-xs"
             role="group"
             aria-label="Forecast pollutant metric"
           >
@@ -108,7 +108,7 @@ export function HourlyForecastSection({
                 key={opt.id}
                 type="button"
                 onClick={() => setSeriesMode(opt.id)}
-                className={`rounded-[8px] px-2.5 py-1.5 font-medium transition ${
+                className={`min-h-[38px] flex-none whitespace-nowrap rounded-[8px] px-2.5 py-1.5 font-medium transition sm:min-h-0 ${
                   seriesMode === opt.id
                     ? 'bg-[#101D2B] text-[#A8E6CF]'
                     : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
@@ -122,13 +122,17 @@ export function HourlyForecastSection({
       </div>
 
       {/* Wide Open Chart Surface */}
-      <div className="rounded-[20px] bg-[var(--bg-surface)] p-5 sm:p-6">
-        <div className="h-72 w-full sm:h-80">
+      <div className="rounded-[20px] bg-[var(--bg-surface)] p-4 sm:p-6">
+        <div className="h-64 w-full sm:h-80">
           <ResponsiveContainer width="100%" height="100%">
-            <LineChart data={chartData} margin={{ top: 12, right: 16, left: -10, bottom: 0 }}>
+            <LineChart data={chartData} margin={{ top: 12, right: 12, left: -16, bottom: 0 }}>
               <CartesianGrid strokeDasharray="3 3" stroke="var(--chart-grid)" />
-              <XAxis dataKey="hourLabel" tick={{ fontSize: 11, fill: 'var(--chart-axis)' }} />
-              <YAxis tick={{ fontSize: 11, fill: 'var(--chart-axis)' }} />
+              <XAxis
+                dataKey="hourLabel"
+                minTickGap={22}
+                tick={{ fontSize: 10, fill: 'var(--chart-axis)' }}
+              />
+              <YAxis tick={{ fontSize: 10, fill: 'var(--chart-axis)' }} />
               <Tooltip
                 contentStyle={{
                   backgroundColor: 'var(--chart-tooltip-bg)',

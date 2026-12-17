@@ -4,7 +4,7 @@ import { useAppContext } from '../../contexts/AppContext';
 import { LoginModal } from '../auth/LoginModal';
 import { SnowfallOverlay } from '../SnowfallOverlay';
 import { Footer } from './Footer';
-import { Navbar } from './Navbar';
+import { MobileBottomNav, Navbar } from './Navbar';
 
 export function MainLayout({ children }: { children: ReactNode }) {
   const { theme } = useAppContext();
@@ -24,14 +24,17 @@ export function MainLayout({ children }: { children: ReactNode }) {
           initial={{ opacity: 0, y: 8 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.25, ease: 'easeOut' }}
-          className="mx-auto w-full max-w-[1280px] flex-1 space-y-10 px-4 py-8 sm:px-6 lg:px-8"
+          className="mx-auto w-full max-w-[1280px] flex-1 space-y-8 px-3.5 py-5 sm:space-y-10 sm:px-6 sm:py-8 lg:px-8"
         >
           {children}
         </motion.main>
 
-        <Footer />
+        <div className="pb-[calc(4.5rem+env(safe-area-inset-bottom,0px))] lg:pb-0">
+          <Footer />
+        </div>
       </div>
 
+      <MobileBottomNav />
       <LoginModal />
     </div>
   );

@@ -25,7 +25,7 @@ export function AQIHero({ data, meta }: AQIHeroProps) {
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.35 }}
       style={{ background: 'var(--hero-gradient)' }}
-      className="relative overflow-hidden rounded-[24px] p-6 text-white shadow-sm sm:p-8 lg:p-10"
+      className="relative overflow-hidden rounded-[22px] p-5 text-white shadow-sm sm:rounded-[24px] sm:p-8 lg:p-10"
     >
       {theme === 'festive' && (
         <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden">
@@ -43,9 +43,9 @@ export function AQIHero({ data, meta }: AQIHeroProps) {
           />
         </div>
       )}
-      <div className="relative grid items-center gap-8 lg:grid-cols-12">
-        <div className="space-y-4 lg:col-span-6">
-          <div className="flex flex-wrap items-center gap-2.5 text-xs">
+      <div className="relative grid items-center gap-6 lg:grid-cols-12 lg:gap-8">
+        <div className="space-y-3.5 lg:col-span-6 lg:space-y-4">
+          <div className="flex flex-wrap items-center gap-2 text-xs">
             <span className="font-semibold uppercase tracking-widest text-[#A8E6CF]">
               Current Air Quality
             </span>
@@ -54,12 +54,12 @@ export function AQIHero({ data, meta }: AQIHeroProps) {
             </span>
           </div>
 
-          <div className="flex flex-wrap items-baseline gap-4">
-            <span className="tabular-nums text-6xl font-bold tracking-tight sm:text-7xl lg:text-[80px] lg:leading-none">
+          <div className="flex flex-wrap items-baseline gap-3 sm:gap-4">
+            <span className="tabular-nums text-5xl font-bold tracking-tight sm:text-7xl lg:text-[80px] lg:leading-none">
               {current.us_aqi !== null ? Math.round(current.us_aqi) : 'N/A'}
             </span>
             <span
-              className="inline-flex items-center gap-2 rounded-full px-3.5 py-1 text-sm font-semibold text-white"
+              className="inline-flex items-center gap-2 rounded-full px-3 py-1 text-xs font-semibold text-white sm:px-3.5 sm:text-sm"
               style={{ backgroundColor: indicatorColor }}
             >
               {current.us_aqi_category.label}
@@ -70,28 +70,28 @@ export function AQIHero({ data, meta }: AQIHeroProps) {
             {current.us_aqi_category.guidance}
           </p>
 
-          <div className="flex flex-wrap items-center gap-4 pt-1 text-xs text-slate-300">
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 pt-0.5 text-xs text-slate-300">
             <span className="inline-flex items-center gap-1.5">
               <Clock className="h-3.5 w-3.5 text-[#A8E6CF]" aria-hidden="true" />
               Reading: {formatTimestampReadable(current.measured_at)}
             </span>
-            <span>·</span>
+            <span className="hidden sm:inline">·</span>
             <span>
               {location.name} ({meta?.stale ? 'Cached fallback' : meta?.cache_hit ? 'Cached' : 'Live fetch'})
             </span>
           </div>
 
-          <div className="flex flex-wrap items-center gap-3 pt-2">
+          <div className="grid grid-cols-1 gap-2.5 pt-2 sm:flex sm:flex-wrap sm:items-center sm:gap-3">
             <Link
               to="/best-time"
-              className="inline-flex items-center gap-2 rounded-[12px] bg-[#A8E6CF] px-4 py-2.5 text-xs font-semibold text-[#101D2B] transition hover:bg-[#95dec3]"
+              className="inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-[12px] bg-[#A8E6CF] px-4 py-2.5 text-xs font-semibold text-[#101D2B] transition hover:bg-[#95dec3] sm:w-auto"
             >
               Find Cleaner Window
               <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
             </Link>
             <Link
               to="/assistant"
-              className="inline-flex items-center gap-2 rounded-[12px] border border-white/20 bg-white/10 px-4 py-2.5 text-xs font-semibold text-white transition hover:bg-white/15"
+              className="inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-[12px] border border-white/20 bg-white/10 px-4 py-2.5 text-xs font-semibold text-white transition hover:bg-white/15 sm:w-auto"
             >
               <MessageCircle className="h-3.5 w-3.5 text-[#A8E6CF]" aria-hidden="true" />
               Ask Voice &amp; Text AI
@@ -99,7 +99,7 @@ export function AQIHero({ data, meta }: AQIHeroProps) {
           </div>
         </div>
 
-        <div className="flex flex-col items-center justify-center gap-6 sm:flex-row lg:col-span-6 lg:justify-end">
+        <div className="flex flex-row flex-wrap items-center justify-around gap-3 pt-1 sm:justify-center sm:gap-6 lg:col-span-6 lg:justify-end">
           <AqiCharacter
             level={current.us_aqi_category.level}
             aqi={current.us_aqi}

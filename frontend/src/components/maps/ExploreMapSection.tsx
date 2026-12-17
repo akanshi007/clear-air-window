@@ -125,6 +125,7 @@ export function ExploreMapSection({
       center: [currentLocation.lat, currentLocation.lon],
       zoom: 10,
       minZoom: 5,
+      scrollWheelZoom: false,
     });
 
     L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
@@ -157,7 +158,7 @@ export function ExploreMapSection({
         city.lon.toFixed(2) === currentLocation.lon.toFixed(2);
 
       const marker = L.circleMarker([city.lat, city.lon], {
-        radius: isActive ? 10 : 7,
+        radius: isActive ? 12 : 9,
         color: isActive ? (theme === 'dark' ? '#A8E6CF' : '#0f766e') : '#64748B',
         weight: isActive ? 3 : 2,
         fillColor: isActive ? '#22C55E' : '#94A3B8',
@@ -233,16 +234,60 @@ export function ExploreMapSection({
 
       {error && <ErrorBanner message={error} onRetry={() => void loadNearby()} />}
 
-      <div className="grid gap-6 lg:grid-cols-12">
-        <div className="overflow-hidden rounded-[20px] bg-[var(--bg-surface)] p-3 lg:col-span-8">
+      {/* Touch-friendly quick nearby pin pills for phones */}
+      {nearby.length > 0 && (
+        <div className="no-scrollbar flex flex-nowrap gap-2 overflow-x-auto pb-1 lg:hidden">
+          {nearby.map((city) => {
+            const isSelectedPin = selectedStation?.name === city.name;
+            const aqiVal = city.current.us_aqi !== null ? Math.round(city.current.us_aqi) : 'N/A';
+            return (
+              <button
+                key={`pin-chip-${city.name}`}
+                type="button"
+                onClick={() =>
+                  setSelectedStation({
+                    name: city.name,
+                    sourceLabel: 'Open-Meteo Model Forecast',
+                    standard: 'US EPA AQI',
+                    pm25: city.current.pm2_5 !== null ? `${city.current.pm2_5.toFixed(1)} µg/m³` : 'N/A',
+                    aqi:
+                      city.current.us_aqi !== null
+                        ? `${Math.round(city.current.us_aqi)} (${city.current.us_aqi_category.label})`
+                        : 'N/A',
+                    updatedAt: formatTimestampReadable(city.fetched_at),
+                    locationPoint: {
+                      name: city.name,
+                      admin1: currentLocation.admin1,
+                      country: 'India',
+                      lat: city.lat,
+                      lon: city.lon,
+                      timezone: city.timezone,
+                    },
+                  })
+                }
+                className={`min-h-[38px] shrink-0 rounded-full border px-3.5 text-xs font-medium transition ${
+                  isSelectedPin
+                    ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent)]'
+                    : 'border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-secondary)]'
+                }`}
+              >
+                {city.name} · AQI {aqiVal}
+              </button>
+            );
+          })}
+        </div>
+      )}
+
+      <div className="grid gap-5 lg:grid-cols-12 lg:gap-6">
+        <div className="overflow-hidden rounded-[20px] bg-[var(--bg-surface)] p-2.5 sm:p-3 lg:col-span-8">
           <div
             ref={mapContainerRef}
-            className="h-80 w-full rounded-[14px] sm:h-[400px]"
+            className="h-64 w-full rounded-[14px] sm:h-[400px]"
             aria-label="Interactive nearby air quality map"
           />
         </div>
 
-        <aside className="flex flex-col justify-between rounded-[20px] bg-[var(--bg-surface)] p-6 lg:col-span-4">
+        <aside className="flex flex-col justify-between rounded-[20px] bg-[var(--bg-surface)] p-4 sm:p-6 lg:col-span-4">
           {loading && !selectedStation ? (
             <LoadingSkeleton />
           ) : selectedStation ? (
@@ -280,7 +325,7 @@ export function ExploreMapSection({
                 <button
                   type="button"
                   onClick={() => onSelectLocation(selectedStation.locationPoint!)}
-                  className="mt-2 inline-flex w-full items-center justify-center gap-1.5 rounded-[12px] bg-[var(--accent)] px-4 py-2.5 text-xs font-semibold text-[var(--accent-ink)] hover:bg-[var(--accent-hover)]"
+                  className="mt-2 inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-[12px] bg-[var(--accent)] px-4 py-2.5 text-xs font-semibold text-[var(--accent-ink)] hover:bg-[var(--accent-hover)]"
                 >
                   <MapPin className="h-3.5 w-3.5" aria-hidden="true" />
                   Analyze {selectedStation.name}

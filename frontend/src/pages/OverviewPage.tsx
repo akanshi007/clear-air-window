@@ -31,7 +31,7 @@ export function OverviewPage() {
   } = useAppContext();
 
   return (
-    <div className="space-y-12">
+    <div className="space-y-8 sm:space-y-12">
       <LocationHeader />
 
       <ActivityAlertBanner

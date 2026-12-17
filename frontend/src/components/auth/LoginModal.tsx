@@ -289,10 +289,11 @@ export function LoginModal() {
         },
       });
       googleBtnRef.current.innerHTML = '';
+      const responsiveWidth = Math.min(340, Math.max(240, window.innerWidth - 96));
       window.google.accounts.id.renderButton(googleBtnRef.current, {
         theme: 'outline',
         size: 'large',
-        width: 340,
+        width: responsiveWidth,
         text: 'continue_with',
       });
     });
@@ -485,9 +486,9 @@ export function LoginModal() {
           setLoginModalOpen(false);
         }
       }}
-      className="m-auto w-[min(94vw,470px)] rounded-[24px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-0 text-[var(--text-primary)] shadow-2xl"
+      className="m-auto max-h-[90dvh] w-[min(94vw,470px)] overflow-y-auto overscroll-contain rounded-[24px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-0 text-[var(--text-primary)] shadow-2xl"
     >
-      <div className="space-y-4 p-6">
+      <div className="space-y-4 p-4 sm:p-6">
         <div className="flex items-start justify-between gap-3">
           <div>
             {step === 'google' ? (
@@ -526,7 +527,7 @@ export function LoginModal() {
             type="button"
             onClick={() => setLoginModalOpen(false)}
             aria-label="Close sign in dialog"
-            className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface-alt)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+            className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface-alt)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] sm:h-8 sm:w-8"
           >
             <X className="h-4 w-4" aria-hidden="true" />
           </button>
@@ -634,7 +635,7 @@ export function LoginModal() {
                     value={googleEmail}
                     onChange={(e) => setGoogleEmail(e.target.value)}
                     placeholder="yourname@gmail.com"
-                    className="h-9 w-full rounded-[10px] border border-[var(--border-strong)] bg-[var(--bg-surface)] pl-9 pr-3 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)]"
+                    className="h-11 w-full rounded-[10px] border border-[var(--border-strong)] bg-[var(--bg-surface)] pl-9 pr-3 text-base text-[var(--text-primary)] placeholder:text-[var(--text-muted)] sm:h-9 sm:text-sm"
                   />
                 </div>
               </div>
@@ -649,7 +650,7 @@ export function LoginModal() {
                   </label>
                   <div className="relative">
                     <User
-                      className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-[var(--text-muted)]"
+                      className="pointer-events-none absolute left-3 top-3 h-4 w-4 text-[var(--text-muted)] sm:top-2.5"
                       aria-hidden="true"
                     />
                     <input
@@ -659,7 +660,7 @@ export function LoginModal() {
                       value={googleDisplayName}
                       onChange={(e) => setGoogleDisplayName(e.target.value)}
                       placeholder="Hitesh Kumar"
-                      className="h-9 w-full rounded-[10px] border border-[var(--border-strong)] bg-[var(--bg-surface)] pl-9 pr-3 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)]"
+                      className="h-11 w-full rounded-[10px] border border-[var(--border-strong)] bg-[var(--bg-surface)] pl-9 pr-3 text-base text-[var(--text-primary)] placeholder:text-[var(--text-muted)] sm:h-9 sm:text-sm"
                     />
                   </div>
                 </div>
@@ -673,7 +674,7 @@ export function LoginModal() {
                   </label>
                   <div className="relative">
                     <Phone
-                      className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-[var(--text-muted)]"
+                      className="pointer-events-none absolute left-3 top-3 h-4 w-4 text-[var(--text-muted)] sm:top-2.5"
                       aria-hidden="true"
                     />
                     <input
@@ -683,7 +684,7 @@ export function LoginModal() {
                       value={googleMobile}
                       onChange={(e) => setGoogleMobile(e.target.value)}
                       placeholder="+91 98765 43210"
-                      className="h-9 w-full rounded-[10px] border border-[var(--border-strong)] bg-[var(--bg-surface)] pl-9 pr-3 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)]"
+                      className="h-11 w-full rounded-[10px] border border-[var(--border-strong)] bg-[var(--bg-surface)] pl-9 pr-3 text-base text-[var(--text-primary)] placeholder:text-[var(--text-muted)] sm:h-9 sm:text-sm"
                     />
                   </div>
                 </div>
@@ -866,7 +867,7 @@ export function LoginModal() {
                       value={firstName}
                       onChange={(e) => setFirstName(e.target.value)}
                       placeholder="Aarav"
-                      className="h-9 w-full rounded-[10px] border border-[var(--border-strong)] bg-[var(--bg-surface-alt)] pl-9 pr-3 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)]"
+                      className="h-11 w-full rounded-[10px] border border-[var(--border-strong)] bg-[var(--bg-surface-alt)] pl-9 pr-3 text-base text-[var(--text-primary)] placeholder:text-[var(--text-muted)] sm:h-9 sm:text-sm"
                     />
                   </div>
                 </div>
@@ -885,7 +886,7 @@ export function LoginModal() {
                     value={lastName}
                     onChange={(e) => setLastName(e.target.value)}
                     placeholder="Sharma"
-                    className="h-9 w-full rounded-[10px] border border-[var(--border-strong)] bg-[var(--bg-surface-alt)] px-3 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)]"
+                    className="h-11 w-full rounded-[10px] border border-[var(--border-strong)] bg-[var(--bg-surface-alt)] px-3 text-base text-[var(--text-primary)] placeholder:text-[var(--text-muted)] sm:h-9 sm:text-sm"
                   />
                 </div>
               </div>
@@ -899,7 +900,7 @@ export function LoginModal() {
                 </label>
                 <div className="relative">
                   <Phone
-                    className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-[var(--text-muted)]"
+                    className="pointer-events-none absolute left-3 top-3 h-4 w-4 text-[var(--text-muted)] sm:top-2.5"
                     aria-hidden="true"
                   />
                   <input
@@ -909,7 +910,7 @@ export function LoginModal() {
                     value={mobile}
                     onChange={(e) => setMobile(e.target.value)}
                     placeholder="+91 98765 43210"
-                    className="h-9 w-full rounded-[10px] border border-[var(--border-strong)] bg-[var(--bg-surface-alt)] pl-9 pr-3 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)]"
+                    className="h-11 w-full rounded-[10px] border border-[var(--border-strong)] bg-[var(--bg-surface-alt)] pl-9 pr-3 text-base text-[var(--text-primary)] placeholder:text-[var(--text-muted)] sm:h-9 sm:text-sm"
                   />
                 </div>
               </div>
@@ -923,7 +924,7 @@ export function LoginModal() {
                 </label>
                 <div className="relative">
                   <Mail
-                    className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-[var(--text-muted)]"
+                    className="pointer-events-none absolute left-3 top-3 h-4 w-4 text-[var(--text-muted)] sm:top-2.5"
                     aria-hidden="true"
                   />
                   <input
@@ -934,7 +935,7 @@ export function LoginModal() {
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
                     placeholder="you@example.com"
-                    className="h-9 w-full rounded-[10px] border border-[var(--border-strong)] bg-[var(--bg-surface-alt)] pl-9 pr-3 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)]"
+                    className="h-11 w-full rounded-[10px] border border-[var(--border-strong)] bg-[var(--bg-surface-alt)] pl-9 pr-3 text-base text-[var(--text-primary)] placeholder:text-[var(--text-muted)] sm:h-9 sm:text-sm"
                   />
                 </div>
               </div>

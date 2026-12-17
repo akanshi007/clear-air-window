@@ -46,18 +46,18 @@ export function SettingsPage() {
   }
 
   return (
-    <div className="mx-auto max-w-4xl space-y-8">
+    <div className="mx-auto max-w-4xl space-y-6 sm:space-y-8">
       <div>
-        <h1 className="text-3xl font-bold tracking-tight text-[var(--text-primary)]">
+        <h1 className="text-2xl font-bold tracking-tight text-[var(--text-primary)] sm:text-3xl">
           Preferences &amp; Alerts
         </h1>
-        <p className="mt-1 text-sm text-[var(--text-secondary)]">
+        <p className="mt-1 text-xs sm:text-sm text-[var(--text-secondary)]">
           Manage your appearance theme, default outing duration, saved locations, and in-app activity alerts.
         </p>
       </div>
 
       {/* Account & Notification Contact */}
-      <section className="space-y-4 rounded-[20px] bg-[var(--bg-surface)] p-6">
+      <section className="space-y-4 rounded-[20px] bg-[var(--bg-surface)] p-4 sm:p-6">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div className="space-y-1">
             <div className="flex items-center gap-2">
@@ -118,7 +118,7 @@ export function SettingsPage() {
       </section>
 
       {/* Appearance & Duration */}
-      <section className="space-y-5 rounded-[20px] bg-[var(--bg-surface)] p-6">
+      <section className="space-y-5 rounded-[20px] bg-[var(--bg-surface)] p-4 sm:p-6">
         <div className="flex flex-wrap items-center justify-between gap-4 border-b border-[var(--border-subtle)] pb-5">
           <div>
             <h2 className="text-base font-semibold text-[var(--text-primary)]">Visual Theme</h2>
@@ -129,7 +129,7 @@ export function SettingsPage() {
           <ThemeToggle theme={theme} onChange={setTheme} showLabelsAlways />
         </div>
 
-        <div className="flex flex-wrap items-center justify-between gap-4">
+        <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
           <div>
             <h2 className="text-base font-semibold text-[var(--text-primary)]">
               Default Activity Duration
@@ -140,7 +140,7 @@ export function SettingsPage() {
           </div>
 
           <div
-            className="inline-flex rounded-[10px] border border-[var(--border-subtle)] bg-[var(--bg-surface-alt)] p-0.5"
+            className="grid w-full grid-cols-3 rounded-[10px] border border-[var(--border-subtle)] bg-[var(--bg-surface-alt)] p-0.5 sm:inline-flex sm:w-auto"
             role="group"
             aria-label="Default activity duration"
           >
@@ -149,7 +149,7 @@ export function SettingsPage() {
                 key={hrs}
                 type="button"
                 onClick={() => void handleDurationSave(hrs)}
-                className={`rounded-[8px] px-3.5 py-1.5 text-xs font-semibold transition ${
+                className={`min-h-[38px] rounded-[8px] px-3.5 py-1.5 text-xs font-semibold transition sm:min-h-0 ${
                   duration === hrs
                     ? 'bg-[var(--accent)] text-[var(--accent-ink)]'
                     : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
@@ -170,7 +170,7 @@ export function SettingsPage() {
       </section>
 
       {/* Saved Locations */}
-      <section className="space-y-4 rounded-[20px] bg-[var(--bg-surface)] p-6">
+      <section className="space-y-4 rounded-[20px] bg-[var(--bg-surface)] p-4 sm:p-6">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h2 className="text-base font-semibold text-[var(--text-primary)]">Saved Locations</h2>
@@ -179,12 +179,12 @@ export function SettingsPage() {
             </p>
           </div>
 
-          <div className="inline-flex h-9 items-center overflow-hidden rounded-[10px] border border-[var(--border-subtle)] bg-[var(--bg-surface-alt)]">
+          <div className="inline-flex h-11 w-full items-center overflow-hidden rounded-[10px] border border-[var(--border-subtle)] bg-[var(--bg-surface-alt)] sm:h-9 sm:w-auto">
             <select
               aria-label="Save location category"
               value={saveTag}
               onChange={(e) => setSaveTag(e.target.value as SavedLocation['tag'])}
-              className="h-full bg-transparent px-3 text-xs text-[var(--text-primary)] focus:outline-none"
+              className="h-full bg-transparent px-3 text-base text-[var(--text-primary)] focus:outline-none sm:text-xs"
             >
               <option value="Home">Home</option>
               <option value="College">College</option>
@@ -194,7 +194,7 @@ export function SettingsPage() {
             <button
               type="button"
               onClick={() => saveLocation(selectedLocation, saveTag)}
-              className="inline-flex h-full items-center gap-1.5 bg-[var(--accent)] px-3.5 text-xs font-semibold text-[var(--accent-ink)] hover:bg-[var(--accent-hover)]"
+              className="inline-flex h-full flex-1 items-center justify-center gap-1.5 bg-[var(--accent)] px-3.5 text-xs font-semibold text-[var(--accent-ink)] hover:bg-[var(--accent-hover)] sm:flex-none"
             >
               <Bookmark className="h-3.5 w-3.5" aria-hidden="true" />
               Save {selectedLocation.name}

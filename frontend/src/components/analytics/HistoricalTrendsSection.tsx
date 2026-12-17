@@ -80,7 +80,7 @@ export function HistoricalTrendsSection({
         </div>
 
         <div
-          className="inline-flex self-start rounded-[10px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-0.5 text-xs"
+          className="grid w-full grid-cols-3 rounded-[10px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-0.5 text-xs sm:inline-flex sm:w-auto sm:self-start"
           role="group"
           aria-label="Historical time window"
         >
@@ -95,7 +95,7 @@ export function HistoricalTrendsSection({
               key={opt.days}
               type="button"
               onClick={() => setDays(opt.days)}
-              className={`rounded-[8px] px-3 py-1.5 font-medium transition ${
+              className={`min-h-[38px] rounded-[8px] px-3 py-1.5 font-medium transition sm:min-h-0 ${
                 days === opt.days
                   ? 'bg-[var(--accent)] text-[var(--accent-ink)]'
                   : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
@@ -111,18 +111,18 @@ export function HistoricalTrendsSection({
       {!loading && error && <ErrorBanner message={error} onRetry={() => void load(days)} />}
 
       {!loading && !error && history && (
-        <div className="rounded-[20px] bg-[var(--bg-surface)] p-5 sm:p-6">
-          <div className="mb-4 flex flex-wrap items-center justify-between gap-4 border-b border-[var(--border-subtle)] pb-4 text-xs">
-            <div className="flex flex-wrap gap-6">
+        <div className="rounded-[20px] bg-[var(--bg-surface)] p-4 sm:p-6">
+          <div className="mb-4 flex flex-col gap-3 border-b border-[var(--border-subtle)] pb-4 text-xs sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
+            <div className="grid grid-cols-2 gap-3 sm:flex sm:flex-wrap sm:gap-6">
               <span>
                 Period Avg PM2.5:{' '}
-                <strong className="tabular-nums text-[var(--text-primary)]">
+                <strong className="tabular-nums block text-[var(--text-primary)] sm:inline">
                   {history.overall_avg_pm25 !== null ? `${history.overall_avg_pm25} µg/m³` : 'N/A'}
                 </strong>
               </span>
               <span>
                 Daily Min / Max:{' '}
-                <strong className="tabular-nums text-[var(--text-primary)]">
+                <strong className="tabular-nums block text-[var(--text-primary)] sm:inline">
                   {minDayAvg !== null && maxDayAvg !== null
                     ? `${minDayAvg.toFixed(1)} – ${maxDayAvg.toFixed(1)} µg/m³`
                     : 'N/A'}
@@ -134,17 +134,21 @@ export function HistoricalTrendsSection({
               </span>
             </div>
 
-            <span className="rounded-full bg-[var(--bg-surface-alt)] px-2.5 py-0.5 text-[11px] font-medium text-[var(--text-secondary)]">
+            <span className="self-start rounded-full bg-[var(--bg-surface-alt)] px-2.5 py-0.5 text-[11px] font-medium text-[var(--text-secondary)]">
               Historical Model Estimate (Open-Meteo)
             </span>
           </div>
 
-          <div className="h-64 w-full">
+          <div className="h-56 w-full sm:h-64">
             <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={chartData} margin={{ top: 8, right: 16, left: -12, bottom: 0 }}>
+              <BarChart data={chartData} margin={{ top: 8, right: 10, left: -16, bottom: 0 }}>
                 <CartesianGrid strokeDasharray="3 3" stroke="var(--chart-grid)" />
-                <XAxis dataKey="label" tick={{ fontSize: 11, fill: 'var(--chart-axis)' }} />
-                <YAxis tick={{ fontSize: 11, fill: 'var(--chart-axis)' }} />
+                <XAxis
+                  dataKey="label"
+                  minTickGap={16}
+                  tick={{ fontSize: 10, fill: 'var(--chart-axis)' }}
+                />
+                <YAxis tick={{ fontSize: 10, fill: 'var(--chart-axis)' }} />
                 <Tooltip
                   contentStyle={{
                     backgroundColor: 'var(--chart-tooltip-bg)',
@@ -165,42 +169,64 @@ export function HistoricalTrendsSection({
           </div>
 
           {showHourlyDetail && dailyPoints.length > 0 && (
-            <div
-              tabIndex={0}
-              role="region"
-              aria-label="Daily historical averages"
-              className="mt-6 overflow-x-auto border-t border-[var(--border-subtle)] pt-4"
-            >
-              <table className="w-full border-collapse text-left text-xs sm:text-sm">
-                <caption className="sr-only">Daily historical PM2.5 and PM10 model averages</caption>
-                <thead>
-                  <tr className="border-b border-[var(--border-subtle)] text-[11px] uppercase tracking-wider text-[var(--text-muted)]">
-                    <th scope="col" className="py-2 pr-4">Date</th>
-                    <th scope="col" className="py-2 pr-4">Avg PM2.5</th>
-                    <th scope="col" className="py-2 pr-4">Max PM2.5</th>
-                    <th scope="col" className="py-2">Avg PM10</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-[var(--border-subtle)]">
-                  {dailyPoints.map((row) => (
-                    <tr key={row.date}>
-                      <th scope="row" className="py-2.5 pr-4 font-medium text-[var(--text-primary)]">
-                        {formatDayTag(`${row.date}T00:00`)}
-                      </th>
-                      <td className="tabular-nums py-2.5 pr-4 text-[var(--text-primary)]">
-                        {row.avg_pm25 !== null ? `${row.avg_pm25.toFixed(1)} µg/m³` : 'N/A'}
-                      </td>
-                      <td className="tabular-nums py-2.5 pr-4 text-[var(--text-secondary)]">
-                        {row.max_pm25 !== null ? `${row.max_pm25.toFixed(1)} µg/m³` : 'N/A'}
-                      </td>
-                      <td className="tabular-nums py-2.5 text-[var(--text-secondary)]">
-                        {row.avg_pm10 !== null ? `${row.avg_pm10.toFixed(1)} µg/m³` : 'N/A'}
-                      </td>
+            <>
+              <div className="mt-5 grid grid-cols-2 gap-2.5 border-t border-[var(--border-subtle)] pt-4 sm:hidden">
+                {dailyPoints.map((row) => (
+                  <div
+                    key={`m-${row.date}`}
+                    className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface-alt)] p-3 text-xs"
+                  >
+                    <p className="font-semibold text-[var(--text-primary)]">
+                      {formatDayTag(`${row.date}T00:00`)}
+                    </p>
+                    <p className="tabular-nums mt-1 font-bold text-[var(--accent)]">
+                      Avg {row.avg_pm25 !== null ? `${row.avg_pm25.toFixed(1)}` : 'N/A'} µg/m³
+                    </p>
+                    <p className="tabular-nums text-[11px] text-[var(--text-secondary)]">
+                      Max {row.max_pm25 !== null ? row.max_pm25.toFixed(1) : 'N/A'} · PM10{' '}
+                      {row.avg_pm10 !== null ? row.avg_pm10.toFixed(0) : 'N/A'}
+                    </p>
+                  </div>
+                ))}
+              </div>
+
+              <div
+                tabIndex={0}
+                role="region"
+                aria-label="Daily historical averages"
+                className="mt-6 hidden overflow-x-auto border-t border-[var(--border-subtle)] pt-4 sm:block"
+              >
+                <table className="w-full border-collapse text-left text-xs sm:text-sm">
+                  <caption className="sr-only">Daily historical PM2.5 and PM10 model averages</caption>
+                  <thead>
+                    <tr className="border-b border-[var(--border-subtle)] text-[11px] uppercase tracking-wider text-[var(--text-muted)]">
+                      <th scope="col" className="py-2 pr-4">Date</th>
+                      <th scope="col" className="py-2 pr-4">Avg PM2.5</th>
+                      <th scope="col" className="py-2 pr-4">Max PM2.5</th>
+                      <th scope="col" className="py-2">Avg PM10</th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+                  </thead>
+                  <tbody className="divide-y divide-[var(--border-subtle)]">
+                    {dailyPoints.map((row) => (
+                      <tr key={row.date}>
+                        <th scope="row" className="whitespace-nowrap py-2.5 pr-4 font-medium text-[var(--text-primary)]">
+                          {formatDayTag(`${row.date}T00:00`)}
+                        </th>
+                        <td className="tabular-nums whitespace-nowrap py-2.5 pr-4 text-[var(--text-primary)]">
+                          {row.avg_pm25 !== null ? `${row.avg_pm25.toFixed(1)} µg/m³` : 'N/A'}
+                        </td>
+                        <td className="tabular-nums whitespace-nowrap py-2.5 pr-4 text-[var(--text-secondary)]">
+                          {row.max_pm25 !== null ? `${row.max_pm25.toFixed(1)} µg/m³` : 'N/A'}
+                        </td>
+                        <td className="tabular-nums whitespace-nowrap py-2.5 text-[var(--text-secondary)]">
+                          {row.avg_pm10 !== null ? `${row.avg_pm10.toFixed(1)} µg/m³` : 'N/A'}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </>
           )}
         </div>
       )}

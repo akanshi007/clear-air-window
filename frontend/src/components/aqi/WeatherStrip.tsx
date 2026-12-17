@@ -43,20 +43,22 @@ export function WeatherStrip({ weather }: { weather: WeatherSnapshot }) {
   return (
     <section
       aria-label="Current weather context"
-      className="flex flex-wrap items-center justify-between gap-y-3 rounded-[16px] bg-[var(--bg-surface)] px-5 py-4"
+      className="grid grid-cols-2 gap-3 rounded-[16px] bg-[var(--bg-surface)] px-4 py-3.5 sm:flex sm:flex-wrap sm:items-center sm:justify-between sm:gap-y-3 sm:px-5 sm:py-4"
     >
       {items.map((item, idx) => {
         const Icon = item.icon;
         return (
           <div
             key={item.label}
-            className={`flex items-center gap-2.5 pr-4 ${
+            className={`flex items-center gap-2.5 sm:pr-4 ${
+              idx === items.length - 1 ? 'col-span-2 sm:col-span-1' : ''
+            } ${
               idx < items.length - 1 ? 'sm:border-r sm:border-[var(--border-subtle)]' : ''
             }`}
           >
             <Icon className="h-4 w-4 shrink-0 text-[var(--accent)]" aria-hidden="true" />
-            <div className="flex items-baseline gap-1.5 text-sm">
-              <span className="text-xs text-[var(--text-muted)]">{item.label}</span>
+            <div className="flex flex-col gap-0.5 text-sm sm:flex-row sm:items-baseline sm:gap-1.5">
+              <span className="text-[11px] text-[var(--text-muted)] sm:text-xs">{item.label}</span>
               <strong className="tabular-nums font-semibold text-[var(--text-primary)]">
                 {item.value}
               </strong>

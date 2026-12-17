@@ -84,7 +84,7 @@ export function AqiCharacter({ level, aqi, theme }: AqiCharacterProps) {
 
             {/* Circular portrait medallion */}
             <div
-              className="relative h-[168px] w-[168px] overflow-hidden rounded-full bg-[#101D2B] shadow-2xl ring-[3.5px] sm:h-[180px] sm:w-[180px]"
+              className="relative h-[124px] w-[124px] overflow-hidden rounded-full bg-[#101D2B] shadow-2xl ring-[3.5px] sm:h-[180px] sm:w-[180px]"
               style={{
                 borderColor: isFestive ? '#22c55e' : accentColor,
                 boxShadow: isFestive
@@ -95,7 +95,7 @@ export function AqiCharacter({ level, aqi, theme }: AqiCharacterProps) {
               <img
                 src={portraitSrc}
                 alt={`Cute 3D cartoon character showing ${caption} for US AQI ${aqi ?? 'unavailable'}`}
-                className="h-full w-full object-cover object-top"
+                className="aspect-square h-full w-full object-cover object-top"
               />
             </div>
 
@@ -106,7 +106,7 @@ export function AqiCharacter({ level, aqi, theme }: AqiCharacterProps) {
                 width="64"
                 height="58"
                 viewBox="0 0 64 58"
-                className="pointer-events-none absolute -right-2 -top-3 drop-shadow-md"
+                className="pointer-events-none absolute -right-2 -top-2 h-11 w-12 drop-shadow-md sm:-top-3 sm:h-[58px] sm:w-[64px]"
               >
                 {/* Holly leaves */}
                 <path d="M14 40 Q4 26 20 20 Q26 34 14 40 Z" fill="#15803D" />

@@ -30,7 +30,7 @@ export function AQIGauge({ aqi, category }: AQIGaugeProps) {
         width={size}
         height={size}
         viewBox={`0 0 ${size} ${size}`}
-        className="max-w-full drop-shadow-sm"
+        className="h-[144px] w-[144px] max-w-full drop-shadow-sm sm:h-[210px] sm:w-[210px]"
       >
         <circle
           cx={center}
@@ -56,15 +56,15 @@ export function AQIGauge({ aqi, category }: AQIGaugeProps) {
         />
       </svg>
 
-      <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center text-center">
-        <span className="text-[11px] font-semibold uppercase tracking-widest text-slate-300">
+      <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center px-2 text-center">
+        <span className="text-[10px] font-semibold uppercase tracking-widest text-slate-300 sm:text-[11px]">
           US AQI
         </span>
-        <span className="tabular-nums mt-0.5 text-5xl font-bold text-white">
+        <span className="tabular-nums mt-0.5 text-3xl font-bold text-white sm:text-5xl">
           {aqi !== null ? Math.round(aqi) : 'N/A'}
         </span>
         <span
-          className="mt-1.5 max-w-[130px] rounded-full px-2.5 py-0.5 text-[11px] font-semibold text-white"
+          className="mt-1 max-w-[100px] truncate rounded-full px-2 py-0.5 text-[10px] font-semibold text-white sm:mt-1.5 sm:max-w-[130px] sm:px-2.5 sm:text-[11px]"
           style={{ backgroundColor: color }}
         >
           {category.label}

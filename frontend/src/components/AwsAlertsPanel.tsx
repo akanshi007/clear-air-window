@@ -140,7 +140,7 @@ export function AwsAlertsPanel({ location, defaultThreshold = 150 }: AwsAlertsPa
   return (
     <section
       aria-label="Activity alerts"
-      className="rounded-[20px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-6"
+      className="rounded-[20px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 sm:p-6"
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h3 className="text-base font-semibold text-[var(--text-primary)]">
@@ -151,15 +151,15 @@ export function AwsAlertsPanel({ location, defaultThreshold = 150 }: AwsAlertsPa
           type="button"
           onClick={handleEvaluateAll}
           disabled={evaluating || alerts.length === 0}
-          className="inline-flex h-8 items-center gap-1.5 rounded-[10px] border border-[var(--border-subtle)] bg-[var(--bg-surface-alt)] px-3 text-xs font-medium text-[var(--text-primary)] hover:bg-[var(--bg-surface-soft)] disabled:opacity-50"
+          className="inline-flex min-h-[40px] items-center gap-1.5 rounded-[10px] border border-[var(--border-subtle)] bg-[var(--bg-surface-alt)] px-3 text-xs font-medium text-[var(--text-primary)] hover:bg-[var(--bg-surface-soft)] disabled:opacity-50 sm:min-h-[32px]"
         >
           <Play className="h-3.5 w-3.5 text-[var(--accent)]" aria-hidden="true" />
           {evaluating ? 'Checking...' : 'Check Now'}
         </button>
       </div>
 
-      <form onSubmit={handleCreateAlert} className="mt-4 grid gap-3 sm:grid-cols-12 sm:items-end">
-        <div className="sm:col-span-3">
+      <form onSubmit={handleCreateAlert} className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-12 sm:items-end">
+        <div className="col-span-2 sm:col-span-3">
           <label
             htmlFor={activityId}
             className="mb-1 block text-xs font-medium text-[var(--text-secondary)]"
@@ -173,7 +173,7 @@ export function AwsAlertsPanel({ location, defaultThreshold = 150 }: AwsAlertsPa
             value={activityName}
             onChange={(e) => setActivityName(e.target.value)}
             placeholder="Morning Walk"
-            className="h-9 w-full rounded-[10px] border border-[var(--border-strong)] bg-[var(--bg-surface-alt)] px-2.5 text-xs text-[var(--text-primary)]"
+            className="h-11 w-full rounded-[10px] border border-[var(--border-strong)] bg-[var(--bg-surface-alt)] px-3 text-base text-[var(--text-primary)] sm:h-9 sm:px-2.5 sm:text-xs"
           />
           <datalist id={suggestionsId}>
             <option value="Morning Walk" />
@@ -195,7 +195,7 @@ export function AwsAlertsPanel({ location, defaultThreshold = 150 }: AwsAlertsPa
             id={conditionId}
             value={condition}
             onChange={(e) => setCondition(e.target.value as AlertCondition)}
-            className="h-9 w-full rounded-[10px] border border-[var(--border-strong)] bg-[var(--bg-surface-alt)] px-2 text-xs text-[var(--text-primary)]"
+            className="h-11 w-full rounded-[10px] border border-[var(--border-strong)] bg-[var(--bg-surface-alt)] px-2 text-base text-[var(--text-primary)] sm:h-9 sm:text-xs"
           >
             <option value="below">Is below</option>
             <option value="above">Is above</option>
@@ -212,16 +212,17 @@ export function AwsAlertsPanel({ location, defaultThreshold = 150 }: AwsAlertsPa
           <input
             id={thresholdId}
             type="number"
+            inputMode="numeric"
             min={5}
             max={500}
             required
             value={threshold}
             onChange={(e) => setThreshold(Number(e.target.value))}
-            className="h-9 w-full rounded-[10px] border border-[var(--border-strong)] bg-[var(--bg-surface-alt)] px-2.5 text-xs text-[var(--text-primary)] tabular-nums"
+            className="tabular-nums h-11 w-full rounded-[10px] border border-[var(--border-strong)] bg-[var(--bg-surface-alt)] px-3 text-base text-[var(--text-primary)] sm:h-9 sm:px-2.5 sm:text-xs"
           />
         </div>
 
-        <div className="sm:col-span-3 grid grid-cols-2 gap-2">
+        <div className="col-span-2 grid grid-cols-2 gap-2 sm:col-span-3">
           <div>
             <label
               htmlFor={startTimeId}
@@ -234,7 +235,7 @@ export function AwsAlertsPanel({ location, defaultThreshold = 150 }: AwsAlertsPa
               type="time"
               value={timeStart}
               onChange={(e) => setTimeStart(e.target.value)}
-              className="h-9 w-full rounded-[10px] border border-[var(--border-strong)] bg-[var(--bg-surface-alt)] px-2 text-xs text-[var(--text-primary)]"
+              className="h-11 w-full rounded-[10px] border border-[var(--border-strong)] bg-[var(--bg-surface-alt)] px-2 text-base text-[var(--text-primary)] sm:h-9 sm:text-xs"
             />
           </div>
           <div>
@@ -249,16 +250,16 @@ export function AwsAlertsPanel({ location, defaultThreshold = 150 }: AwsAlertsPa
               type="time"
               value={timeEnd}
               onChange={(e) => setTimeEnd(e.target.value)}
-              className="h-9 w-full rounded-[10px] border border-[var(--border-strong)] bg-[var(--bg-surface-alt)] px-2 text-xs text-[var(--text-primary)]"
+              className="h-11 w-full rounded-[10px] border border-[var(--border-strong)] bg-[var(--bg-surface-alt)] px-2 text-base text-[var(--text-primary)] sm:h-9 sm:text-xs"
             />
           </div>
         </div>
 
-        <div className="sm:col-span-2">
+        <div className="col-span-2 sm:col-span-2">
           <button
             type="submit"
             disabled={saving}
-            className="inline-flex h-9 w-full items-center justify-center gap-1.5 rounded-[10px] bg-[var(--accent)] px-3 text-xs font-semibold text-[var(--accent-ink)] hover:bg-[var(--accent-hover)] disabled:opacity-50"
+            className="inline-flex h-11 w-full items-center justify-center gap-1.5 rounded-[10px] bg-[var(--accent)] px-3 text-xs font-semibold text-[var(--accent-ink)] hover:bg-[var(--accent-hover)] disabled:opacity-50 sm:h-9"
           >
             <BellPlus className="h-3.5 w-3.5" aria-hidden="true" />
             {saving ? 'Saving...' : 'Set Alert'}

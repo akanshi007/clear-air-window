@@ -46,31 +46,37 @@ export function PollutantGrid({ current }: { current: CurrentAirQuality }) {
       </div>
 
       {/* Primary Emphasis: PM2.5 & PM10 */}
-      <div className="grid gap-4 md:grid-cols-2">
+      <div className="grid grid-cols-2 gap-3 md:gap-4">
         {primary.map((item) => (
           <div
             key={item.code}
-            className="flex flex-col justify-between rounded-[16px] bg-[var(--bg-surface)] p-6"
+            className="flex flex-col justify-between rounded-[16px] bg-[var(--bg-surface)] p-4 sm:p-6"
           >
-            <div className="flex items-baseline justify-between gap-2">
-              <div>
+            <div className="flex items-baseline justify-between gap-1.5">
+              <div className="min-w-0">
                 <span className="text-xs font-bold uppercase tracking-wider text-[var(--accent)]">
                   {item.code}
                 </span>
-                <h3 className="text-base font-semibold text-[var(--text-primary)]">{item.name}</h3>
+                <h3 className="truncate text-sm font-semibold text-[var(--text-primary)] sm:text-base">
+                  {item.name}
+                </h3>
               </div>
-              <span className="text-xs font-medium text-[var(--text-muted)]">{item.unit}</span>
+              <span className="shrink-0 text-[11px] font-medium text-[var(--text-muted)] sm:text-xs">
+                {item.unit}
+              </span>
             </div>
-            <p className="tabular-nums mt-4 text-4xl font-bold text-[var(--text-primary)]">
+            <p className="tabular-nums mt-3 text-3xl font-bold text-[var(--text-primary)] sm:mt-4 sm:text-4xl">
               {item.value !== null && Number.isFinite(item.value) ? item.value.toFixed(1) : 'N/A'}
             </p>
-            <p className="mt-2 text-xs text-[var(--text-secondary)]">{item.explanation}</p>
+            <p className="mt-1.5 text-[11px] leading-snug text-[var(--text-secondary)] sm:mt-2 sm:text-xs">
+              {item.explanation}
+            </p>
           </div>
         ))}
       </div>
 
       {/* Secondary Pollutants: Open, lightweight grid without thick borders */}
-      <div className="grid grid-cols-2 gap-x-6 gap-y-4 border-t border-[var(--border-subtle)] pt-5 lg:grid-cols-4">
+      <div className="grid grid-cols-2 gap-x-4 gap-y-4 border-t border-[var(--border-subtle)] pt-5 sm:gap-x-6 lg:grid-cols-4">
         {secondary.map((item) => (
           <div key={item.code} className="space-y-1">
             <div className="flex items-baseline justify-between text-xs">

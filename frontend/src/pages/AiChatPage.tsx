@@ -288,13 +288,13 @@ export function AiChatPage() {
   const starterPrompts = chatLang === 'hi' ? QUICK_QUESTIONS_HI : QUICK_QUESTIONS_EN;
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-6 sm:space-y-8">
       <LocationHeader />
       <section
         aria-label="Multilingual AI Air Quality Chat"
         className="mx-auto flex max-w-3xl flex-col rounded-[20px] bg-[var(--bg-surface)] shadow-sm"
       >
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--border-subtle)] px-5 py-3.5">
+      <div className="flex flex-wrap items-center justify-between gap-2.5 border-b border-[var(--border-subtle)] px-4 py-3 sm:gap-3 sm:px-5 sm:py-3.5">
         <div>
           <h2 className="text-base font-semibold text-[var(--text-primary)]">
             Ask AI · {location.name}
@@ -321,7 +321,7 @@ export function AiChatPage() {
                 key={opt.id}
                 type="button"
                 onClick={() => setChatLang(opt.id)}
-                className={`rounded-md px-2.5 py-1 font-medium transition ${
+                className={`min-h-[34px] rounded-md px-2.5 py-1 font-medium transition sm:min-h-0 ${
                   chatLang === opt.id
                     ? 'bg-[var(--accent)] text-[var(--accent-ink)]'
                     : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
@@ -336,7 +336,7 @@ export function AiChatPage() {
             <button
               type="button"
               onClick={stopSpeaking}
-              className="inline-flex items-center gap-1 rounded-full border border-[var(--accent-border)] bg-[var(--accent-soft)] px-3 py-1 text-xs font-medium text-[var(--accent)]"
+              className="inline-flex min-h-[34px] items-center gap-1 rounded-full border border-[var(--accent-border)] bg-[var(--accent-soft)] px-3 py-1 text-xs font-medium text-[var(--accent)] sm:min-h-0"
             >
               <VolumeX className="h-3.5 w-3.5" aria-hidden="true" />
               Stop
@@ -345,7 +345,7 @@ export function AiChatPage() {
         </div>
       </div>
 
-      <div className="max-h-[420px] min-h-[280px] space-y-3 overflow-y-auto p-5">
+      <div className="h-[46dvh] min-h-[240px] max-h-[420px] space-y-3 overflow-y-auto overscroll-contain p-3.5 sm:p-5">
         {messages.map((msg) => (
           <div
             key={msg.id}
@@ -403,15 +403,15 @@ export function AiChatPage() {
         <div ref={messagesEndRef} />
       </div>
 
-      <div className="border-t border-[var(--border-subtle)] px-5 py-3">
-        <div className="mb-3 flex flex-wrap gap-1.5">
+      <div className="border-t border-[var(--border-subtle)] px-3.5 py-3 sm:px-5">
+        <div className="no-scrollbar mb-3 flex flex-nowrap gap-1.5 overflow-x-auto pb-1 sm:flex-wrap sm:overflow-visible sm:pb-0">
           {starterPrompts.map((q) => (
             <button
               key={q}
               type="button"
               disabled={loading}
               onClick={() => void sendQuestion(q, false)}
-              className="rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface-alt)] px-3 py-1 text-xs text-[var(--text-secondary)] hover:border-[var(--accent-border)] hover:text-[var(--text-primary)] disabled:opacity-50"
+              className="min-h-[36px] shrink-0 whitespace-nowrap rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface-alt)] px-3 py-1.5 text-xs text-[var(--text-secondary)] hover:border-[var(--accent-border)] hover:text-[var(--text-primary)] disabled:opacity-50"
             >
               {q}
             </button>
@@ -429,7 +429,7 @@ export function AiChatPage() {
             e.preventDefault();
             void sendQuestion(input, false);
           }}
-          className="flex items-center gap-2"
+          className="flex items-center gap-1.5 sm:gap-2"
         >
           <label htmlFor={inputId} className="sr-only">
             Type your question in English or Hindi
@@ -437,6 +437,7 @@ export function AiChatPage() {
           <input
             id={inputId}
             type="text"
+            enterKeyHint="send"
             value={input}
             onChange={(e) => setInput(e.target.value)}
             placeholder={
@@ -445,10 +446,10 @@ export function AiChatPage() {
                   ? 'सुन रहे हैं... बोलिए'
                   : 'Listening... please speak'
                 : chatLang === 'hi'
-                  ? 'हिंदी या अंग्रेजी में सवाल लिखें...'
+                  ? 'हिंदी या अंग्रेजी में लिखें...'
                   : 'Ask in English or Hindi...'
             }
-            className="h-10 flex-1 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface-alt)] px-3.5 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--accent)] focus:outline-none"
+            className="h-11 min-w-0 flex-1 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface-alt)] px-3.5 text-base text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--accent)] focus:outline-none sm:text-sm"
           />
 
           <button
@@ -461,24 +462,26 @@ export function AiChatPage() {
                 ? 'Ask by voice (select हिंदी for Hindi speech recognition)'
                 : 'Voice input not supported in this browser'
             }
-            className={`inline-flex h-10 items-center gap-1.5 rounded-lg border px-3 text-xs font-medium transition ${
+            className={`inline-flex h-11 shrink-0 items-center justify-center gap-1.5 rounded-xl border px-3 text-xs font-medium transition ${
               isListening
                 ? 'border-[var(--high-border)] bg-[var(--high-bg)] text-[var(--high-text)]'
                 : 'border-[var(--border-subtle)] bg-[var(--bg-surface-alt)] text-[var(--text-primary)] hover:bg-[var(--bg-surface-soft)]'
             }`}
           >
             {isListening ? <MicOff className="h-4 w-4" /> : <Mic className="h-4 w-4 text-[var(--accent)]" />}
-            <span>{isListening ? 'Listening...' : chatLang === 'hi' ? 'बोलें' : 'Speak'}</span>
+            <span className="max-[370px]:hidden">
+              {isListening ? 'Listening...' : chatLang === 'hi' ? 'बोलें' : 'Speak'}
+            </span>
           </button>
 
           <button
             type="submit"
             disabled={loading || input.trim().length < 2}
             aria-label="Send message"
-            className="inline-flex h-10 items-center gap-1.5 rounded-lg bg-[var(--accent)] px-4 text-xs font-semibold text-[var(--accent-ink)] hover:bg-[var(--accent-hover)] disabled:opacity-50"
+            className="inline-flex h-11 shrink-0 items-center justify-center gap-1.5 rounded-xl bg-[var(--accent)] px-3.5 text-xs font-semibold text-[var(--accent-ink)] hover:bg-[var(--accent-hover)] disabled:opacity-50 sm:px-4"
           >
-            <Send className="h-3.5 w-3.5" aria-hidden="true" />
-            <span>{chatLang === 'hi' ? 'भेजें' : 'Send'}</span>
+            <Send className="h-4 w-4 sm:h-3.5 sm:w-3.5" aria-hidden="true" />
+            <span className="max-[370px]:hidden">{chatLang === 'hi' ? 'भेजें' : 'Send'}</span>
           </button>
         </form>
       </div>
