@@ -1,3 +1,4 @@
+import axios, { AxiosError, type Method } from 'axios';
 import type {
   AirQualityResponseData,
   AlertEvaluationItem,
@@ -34,44 +35,63 @@ import {
 
 const BASE_URL = (import.meta.env.VITE_API_BASE_URL as string | undefined)?.replace(/\/$/, '') || '';
 
-async function requestApi<T>(path: string, init?: RequestInit): Promise<{ data: T; meta: ApiMeta }> {
-  const url = `${BASE_URL}${path}`;
-  const res = await fetch(url, {
-    ...init,
-    headers: {
-      Accept: 'application/json',
-      ...(init?.body ? { 'Content-Type': 'application/json' } : {}),
-      ...init?.headers,
-    },
-  });
+const http = axios.create({
+  baseURL: BASE_URL || undefined,
+  timeout: 10000,
+  headers: {
+    Accept: 'application/json',
+  },
+});
 
-  const text = await res.text();
-  let json: ApiEnvelope<T>;
+async function requestApi<T>(
+  path: string,
+  method: Method = 'GET',
+  body?: unknown
+): Promise<{ data: T; meta: ApiMeta }> {
   try {
-    json = JSON.parse(text) as ApiEnvelope<T>;
-  } catch {
-    throw new Error(`BACKEND_UNAVAILABLE:${res.status}`);
-  }
+    const response = await http.request<ApiEnvelope<T>>({
+      url: path,
+      method,
+      data: body,
+      headers: body ? { 'Content-Type': 'application/json' } : undefined,
+    });
 
-  if (!res.ok || !json.success || !json.data) {
-    throw new Error(json.error?.message || `Request failed with status ${res.status}`);
-  }
+    const json = response.data;
+    if (!json || typeof json !== 'object' || !json.success || !json.data) {
+      if (typeof response.data === 'string') {
+        throw new Error(`BACKEND_UNAVAILABLE:${response.status}`);
+      }
+      throw new Error(json?.error?.message || `Request failed with status ${response.status}`);
+    }
 
-  return {
-    data: json.data,
-    meta: json.meta ?? {
-      source: 'Open-Meteo',
-      data_type: 'model_forecast',
-      fetched_at: new Date().toISOString(),
-      cache_hit: false,
-      stale: false,
-    },
-  };
+    return {
+      data: json.data,
+      meta: json.meta ?? {
+        source: 'Open-Meteo',
+        data_type: 'model_forecast',
+        fetched_at: new Date().toISOString(),
+        cache_hit: false,
+        stale: false,
+      },
+    };
+  } catch (err) {
+    if (err instanceof AxiosError) {
+      const status = err.response?.status;
+      const errData = err.response?.data as ApiEnvelope<unknown> | string | undefined;
+      if (errData && typeof errData === 'object' && errData.error?.message) {
+        throw new Error(errData.error.message);
+      }
+      if (!err.response || status === 404 || typeof errData === 'string') {
+        throw new Error(`BACKEND_UNAVAILABLE:${status ?? 'network'}`);
+      }
+    }
+    throw err;
+  }
 }
 
 function shouldUseStaticFallback(err: unknown): boolean {
   if (BASE_URL) return false;
-  return err instanceof TypeError || (err instanceof Error && err.message.startsWith('BACKEND_UNAVAILABLE'));
+  return err instanceof Error && err.message.startsWith('BACKEND_UNAVAILABLE');
 }
 
 export async function fetchHealthStatus(): Promise<HealthStatusData> {
@@ -205,10 +225,11 @@ export async function savePreferences(
 ): Promise<{ preferences: UserPreferences; storage_mode: string }> {
   const userId = payload.user_id || 'default-user';
   try {
-    const res = await requestApi<{ preferences: UserPreferences; storage_mode: string }>('/api/preferences', {
-      method: 'POST',
-      body: JSON.stringify({ ...payload, user_id: userId }),
-    });
+    const res = await requestApi<{ preferences: UserPreferences; storage_mode: string }>(
+      '/api/preferences',
+      'POST',
+      { ...payload, user_id: userId }
+    );
     return res.data;
   } catch (err) {
     if (shouldUseStaticFallback(err)) {
@@ -252,10 +273,7 @@ export async function createAlertRule(payload: {
       sns_mode: string;
       initial_evaluation: AlertEvaluationItem | null;
       storage_mode: string;
-    }>('/api/alerts', {
-      method: 'POST',
-      body: JSON.stringify({ ...payload, user_id: userId }),
-    });
+    }>('/api/alerts', 'POST', { ...payload, user_id: userId });
     return res.data;
   } catch (err) {
     if (shouldUseStaticFallback(err)) {
@@ -284,7 +302,7 @@ export async function evaluateUserAlerts(userId = 'default-user'): Promise<{
       triggered_count: number;
       evaluations: AlertEvaluationItem[];
       sns_configured: boolean;
-    }>(`/api/alerts/evaluate?user_id=${encodeURIComponent(userId)}`, { method: 'POST' });
+    }>(`/api/alerts/evaluate?user_id=${encodeURIComponent(userId)}`, 'POST');
     return res.data;
   } catch (err) {
     if (shouldUseStaticFallback(err)) {
@@ -304,7 +322,7 @@ export async function deleteAlertRule(alertId: string, userId = 'default-user'):
   try {
     await requestApi<{ deleted: boolean }>(
       `/api/alerts?user_id=${encodeURIComponent(userId)}&alert_id=${encodeURIComponent(alertId)}`,
-      { method: 'DELETE' }
+      'DELETE'
     );
   } catch (err) {
     if (shouldUseStaticFallback(err)) {
@@ -325,10 +343,7 @@ export async function askAssistant(payload: {
   language?: 'auto' | 'en' | 'hi';
 }): Promise<{ data: AssistantResponse; meta: ApiMeta }> {
   try {
-    return await requestApi<AssistantResponse>('/api/assistant', {
-      method: 'POST',
-      body: JSON.stringify(payload),
-    });
+    return await requestApi<AssistantResponse>('/api/assistant', 'POST', payload);
   } catch (err) {
     if (shouldUseStaticFallback(err)) {
       return fallbackAskAssistant(

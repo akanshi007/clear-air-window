@@ -54,6 +54,7 @@ interface OpenMeteoWeatherRaw {
     temperature_2m?: Array<number | null>;
     wind_speed_10m?: Array<number | null>;
     precipitation?: Array<number | null>;
+    uv_index?: Array<number | null>;
   };
 }
 
@@ -113,7 +114,7 @@ export async function fetchOpenMeteoBundle(
     'pm2_5,pm10,carbon_monoxide,nitrogen_dioxide,sulphur_dioxide,ozone,us_aqi,european_aqi'
   );
   aqUrl.searchParams.set('timezone', 'auto');
-  aqUrl.searchParams.set('forecast_days', '2');
+  aqUrl.searchParams.set('forecast_days', '3');
 
   const weatherUrl = new URL('https://api.open-meteo.com/v1/forecast');
   weatherUrl.searchParams.set('latitude', lat.toFixed(4));
@@ -122,9 +123,9 @@ export async function fetchOpenMeteoBundle(
     'current',
     'temperature_2m,relative_humidity_2m,precipitation,wind_speed_10m,wind_direction_10m'
   );
-  weatherUrl.searchParams.set('hourly', 'temperature_2m,wind_speed_10m,precipitation');
+  weatherUrl.searchParams.set('hourly', 'temperature_2m,wind_speed_10m,precipitation,uv_index');
   weatherUrl.searchParams.set('timezone', 'auto');
-  weatherUrl.searchParams.set('forecast_days', '2');
+  weatherUrl.searchParams.set('forecast_days', '3');
 
   const [aqRaw, weatherRaw] = await Promise.all([
     fetchWithTimeout<OpenMeteoAirQualityRaw>(aqUrl.toString(), timeoutMs),
@@ -133,7 +134,12 @@ export async function fetchOpenMeteoBundle(
 
   const weatherHourlyMap = new Map<
     string,
-    { temperature_2m: number | null; wind_speed_10m: number | null; precipitation: number | null }
+    {
+      temperature_2m: number | null;
+      wind_speed_10m: number | null;
+      precipitation: number | null;
+      uv_index: number | null;
+    }
   >();
 
   if (weatherRaw?.hourly?.time) {
@@ -143,6 +149,7 @@ export async function fetchOpenMeteoBundle(
         temperature_2m: toNullableNumber(weatherRaw.hourly.temperature_2m?.[i]),
         wind_speed_10m: toNullableNumber(weatherRaw.hourly.wind_speed_10m?.[i]),
         precipitation: toNullableNumber(weatherRaw.hourly.precipitation?.[i]),
+        uv_index: toNullableNumber(weatherRaw.hourly.uv_index?.[i]),
       });
     }
   }
@@ -161,12 +168,16 @@ export async function fetchOpenMeteoBundle(
     measured_at: aqRaw.current?.time || new Date().toISOString(),
   };
 
+  const currentHourKey = (weatherRaw?.current?.time || current.measured_at).slice(0, 13) + ':00';
+  const currentUv = weatherHourlyMap.get(currentHourKey)?.uv_index ?? null;
+
   const weather: WeatherSnapshot = {
     temperature_2m: toNullableNumber(weatherRaw?.current?.temperature_2m),
     relative_humidity_2m: toNullableNumber(weatherRaw?.current?.relative_humidity_2m),
     precipitation: toNullableNumber(weatherRaw?.current?.precipitation),
     wind_speed_10m: toNullableNumber(weatherRaw?.current?.wind_speed_10m),
     wind_direction_10m: toNullableNumber(weatherRaw?.current?.wind_direction_10m),
+    uv_index: currentUv,
     time: weatherRaw?.current?.time || current.measured_at,
   };
 

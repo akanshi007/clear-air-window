@@ -38,7 +38,7 @@ export function useAirQualityData(location: LocationPoint, duration: 1 | 2 | 3) 
     try {
       const [aqRes, fcRes, recRes] = await Promise.all([
         fetchAirQuality(location.lat, location.lon, location.name, true),
-        fetchForecast(location.lat, location.lon, location.name, 24),
+        fetchForecast(location.lat, location.lon, location.name, 48),
         fetchRecommendations(location.lat, location.lon, location.name, duration),
       ]);
 

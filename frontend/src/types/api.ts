@@ -45,6 +45,7 @@ export interface WeatherSnapshot {
   precipitation: number | null;
   wind_speed_10m: number | null;
   wind_direction_10m: number | null;
+  uv_index?: number | null;
   time: string;
 }
 

@@ -1,0 +1,255 @@
+import { useEffect, useId, useState } from 'react';
+import { Bookmark, MapPin, Navigation, Search, X } from 'lucide-react';
+import { useAppContext } from '../../contexts/AppContext';
+import { reverseLookupLocation, searchCities } from '../../services/apiClient';
+import type { LocationPoint } from '../../types/api';
+import { formatTimestampReadable } from '../../utils/formatters';
+
+export function LocationHeader() {
+  const {
+    selectedLocation,
+    setSelectedLocation,
+    savedLocations,
+    saveLocation,
+    removeLocation,
+    meta,
+  } = useAppContext();
+
+  const searchId = useId();
+  const [query, setQuery] = useState('');
+  const [results, setResults] = useState<LocationPoint[]>([]);
+  const [searching, setSearching] = useState(false);
+  const [searchError, setSearchError] = useState<string | null>(null);
+  const [geoLoading, setGeoLoading] = useState(false);
+  const [geoMessage, setGeoMessage] = useState<string | null>(null);
+
+  useEffect(() => {
+    const trimmed = query.trim();
+    if (trimmed.length < 2) {
+      setResults([]);
+      setSearchError(null);
+      return;
+    }
+
+    const timer = setTimeout(async () => {
+      setSearching(true);
+      setSearchError(null);
+      try {
+        const items = await searchCities(trimmed, undefined, 'IN');
+        setResults(items);
+      } catch (err) {
+        setSearchError(err instanceof Error ? err.message : 'Could not search cities');
+        setResults([]);
+      } finally {
+        setSearching(false);
+      }
+    }, 260);
+
+    return () => clearTimeout(timer);
+  }, [query]);
+
+  function handleDetectLocation() {
+    if (!('geolocation' in navigator)) {
+      setGeoMessage('Browser geolocation is unavailable. Use the search bar instead.');
+      return;
+    }
+
+    setGeoLoading(true);
+    setGeoMessage(null);
+    navigator.geolocation.getCurrentPosition(
+      async (pos) => {
+        const lat = pos.coords.latitude;
+        const lon = pos.coords.longitude;
+        try {
+          const resolved = await reverseLookupLocation(lat, lon);
+          setSelectedLocation(resolved);
+          setGeoMessage(`Detected location: ${resolved.name}`);
+        } catch {
+          setSelectedLocation({
+            name: `Location (${lat.toFixed(2)}, ${lon.toFixed(2)})`,
+            country: 'India',
+            lat,
+            lon,
+          });
+        } finally {
+          setGeoLoading(false);
+        }
+      },
+      (err) => {
+        setGeoLoading(false);
+        setGeoMessage(
+          err.code === err.PERMISSION_DENIED
+            ? 'Location permission declined — search for your city manually.'
+            : 'Unable to read GPS location. Search manually instead.'
+        );
+      },
+      { enableHighAccuracy: false, timeout: 8000 }
+    );
+  }
+
+  const isAlreadySaved = savedLocations.some(
+    (loc) =>
+      loc.lat.toFixed(2) === selectedLocation.lat.toFixed(2) &&
+      loc.lon.toFixed(2) === selectedLocation.lon.toFixed(2)
+  );
+
+  const fullPlace = [selectedLocation.name, selectedLocation.admin1, selectedLocation.country || 'India']
+    .filter(Boolean)
+    .join(', ');
+
+  return (
+    <section aria-label="Selected location" className="space-y-4">
+      <div className="flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
+        <div>
+          <div className="flex items-center gap-2 text-xs font-medium text-[var(--accent)]">
+            <MapPin className="h-4 w-4" aria-hidden="true" />
+            <span>Selected Location</span>
+            {meta && (
+              <span className="text-[var(--text-muted)]">
+                · Updated {formatTimestampReadable(meta.fetched_at)}
+              </span>
+            )}
+          </div>
+          <h1 className="mt-1.5 text-3xl font-bold tracking-tight text-[var(--text-primary)] sm:text-4xl">
+            {fullPlace}
+          </h1>
+          <p className="mt-1 text-sm text-[var(--text-secondary)]">
+            Air quality and environmental conditions around your selected location.
+          </p>
+        </div>
+
+        <div className="flex flex-col gap-2 sm:flex-row sm:items-center lg:w-[480px]">
+          <div className="relative flex-1">
+            <label htmlFor={searchId} className="sr-only">
+              Search city, town, or area
+            </label>
+            <Search
+              className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--text-muted)]"
+              aria-hidden="true"
+            />
+            <input
+              id={searchId}
+              type="search"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="Search city or town (e.g. Gorakhpur, Delhi)..."
+              className="h-11 w-full rounded-[12px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] pl-10 pr-9 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--accent)] focus:outline-none"
+            />
+            {query && (
+              <button
+                type="button"
+                onClick={() => {
+                  setQuery('');
+                  setResults([]);
+                }}
+                aria-label="Clear search"
+                className="absolute right-3 top-1/2 -translate-y-1/2 rounded p-0.5 text-[var(--text-muted)] hover:text-[var(--text-primary)]"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            )}
+
+            {(searching || searchError || results.length > 0 || query.trim().length >= 2) && (
+              <div className="absolute left-0 right-0 z-30 mt-1.5 max-h-64 overflow-y-auto rounded-[16px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] shadow-xl">
+                {searching && (
+                  <div className="px-4 py-3 text-xs text-[var(--text-secondary)]">Searching locations...</div>
+                )}
+                {searchError && (
+                  <div className="px-4 py-3 text-xs text-[var(--high-text)]">{searchError}</div>
+                )}
+                {!searching && !searchError && results.length === 0 && query.trim().length >= 2 && (
+                  <div className="px-4 py-3 text-xs text-[var(--text-secondary)]">
+                    No places found matching &ldquo;{query}&rdquo;.
+                  </div>
+                )}
+                {results.map((item) => (
+                  <button
+                    key={`${item.name}-${item.lat}-${item.lon}`}
+                    type="button"
+                    onClick={() => {
+                      setSelectedLocation(item);
+                      setQuery('');
+                      setResults([]);
+                    }}
+                    className="flex w-full items-center justify-between border-b border-[var(--border-subtle)] px-4 py-3 text-left text-sm last:border-b-0 hover:bg-[var(--bg-surface-alt)]"
+                  >
+                    <div>
+                      <span className="font-medium text-[var(--text-primary)]">{item.name}</span>
+                      {item.admin1 && (
+                        <span className="ml-2 text-xs text-[var(--text-secondary)]">{item.admin1}</span>
+                      )}
+                    </div>
+                    <span className="tabular-nums text-xs text-[var(--text-muted)]">
+                      {item.lat.toFixed(2)}, {item.lon.toFixed(2)}
+                    </span>
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+
+          <button
+            type="button"
+            onClick={handleDetectLocation}
+            disabled={geoLoading}
+            className="inline-flex h-11 shrink-0 items-center justify-center gap-1.5 rounded-[12px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-4 text-xs font-semibold text-[var(--text-primary)] transition hover:bg-[var(--bg-surface-alt)] disabled:opacity-50"
+          >
+            <Navigation className="h-3.5 w-3.5 text-[var(--accent)]" aria-hidden="true" />
+            {geoLoading ? 'Detecting...' : 'Detect location'}
+          </button>
+        </div>
+      </div>
+
+      {/* Quick Saved Locations Row */}
+      <div className="flex flex-wrap items-center gap-2">
+        <span className="text-xs text-[var(--text-muted)]">Quick switch:</span>
+        {savedLocations.map((loc) => {
+          const isSelected =
+            loc.lat.toFixed(2) === selectedLocation.lat.toFixed(2) &&
+            loc.lon.toFixed(2) === selectedLocation.lon.toFixed(2);
+          return (
+            <div
+              key={loc.id}
+              className={`inline-flex items-center gap-1 rounded-full px-3 py-1 text-xs transition ${
+                isSelected
+                  ? 'bg-[var(--accent)] font-semibold text-[var(--accent-ink)]'
+                  : 'bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:bg-[var(--bg-surface-alt)] hover:text-[var(--text-primary)]'
+              }`}
+            >
+              <button type="button" onClick={() => setSelectedLocation(loc)}>
+                {loc.name}
+              </button>
+              {savedLocations.length > 1 && (
+                <button
+                  type="button"
+                  onClick={() => removeLocation(loc.id)}
+                  aria-label={`Remove ${loc.name}`}
+                  className="ml-0.5 rounded-full p-0.5 opacity-70 hover:opacity-100"
+                >
+                  <X className="h-3 w-3" />
+                </button>
+              )}
+            </div>
+          );
+        })}
+
+        {!isAlreadySaved && (
+          <button
+            type="button"
+            onClick={() => saveLocation(selectedLocation, 'Favourite')}
+            className="inline-flex items-center gap-1 rounded-full border border-[var(--accent-border)] bg-[var(--accent-soft)] px-3 py-1 text-xs font-medium text-[var(--accent)]"
+          >
+            <Bookmark className="h-3 w-3" aria-hidden="true" />
+            Save {selectedLocation.name}
+          </button>
+        )}
+      </div>
+
+      {geoMessage && (
+        <p className="text-xs text-[var(--text-secondary)]" role="status">
+          {geoMessage}
+        </p>
+      )}
+    </section>
+  );
+}

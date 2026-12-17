@@ -12,6 +12,8 @@ export default defineConfig(({ mode }) => {
           manualChunks: {
             recharts: ['recharts'],
             leaflet: ['leaflet'],
+            motion: ['framer-motion'],
+            router: ['react-router-dom'],
             icons: ['lucide-react'],
           },
         },

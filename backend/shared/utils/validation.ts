@@ -80,10 +80,10 @@ export function parseHistoryDays(daysRaw: string | undefined, defaultDays = 7): 
     return defaultDays;
   }
   const num = Number(daysRaw);
-  if (!Number.isInteger(num) || num < 1 || num > 14) {
+  if (!Number.isInteger(num) || num < 1 || num > 30) {
     throw new ValidationError(
       'INVALID_DAYS',
-      'Parameter "days" must be an integer between 1 and 14.'
+      'Parameter "days" must be an integer between 1 and 30.'
     );
   }
   return num;

@@ -3,7 +3,7 @@ import { X } from 'lucide-react';
 import { fetchHealthStatus } from '../services/apiClient';
 import type { HealthStatusData } from '../types/api';
 
-export function AwsStatusBar() {
+export function AwsStatusBar({ darkSurface = false }: { darkSurface?: boolean }) {
   const titleId = useId();
   const dialogRef = useRef<HTMLDialogElement | null>(null);
   const [health, setHealth] = useState<HealthStatusData | null>(null);
@@ -30,7 +30,11 @@ export function AwsStatusBar() {
       <button
         type="button"
         onClick={() => dialogRef.current?.showModal()}
-        className="text-xs font-medium text-[var(--text-secondary)] underline underline-offset-4 hover:text-[var(--text-primary)]"
+        className={`text-xs font-medium underline underline-offset-4 ${
+          darkSurface
+            ? 'text-[#A8E6CF] hover:text-white'
+            : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+        }`}
       >
         System &amp; AWS Status
       </button>

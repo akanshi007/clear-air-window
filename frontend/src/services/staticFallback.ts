@@ -56,21 +56,22 @@ function categorizeUsAqi(usAqi: number | null): UsAqiCategory {
 }
 
 async function fetchDirectOpenMeteo(lat: number, lon: number) {
-  const aqUrl = `https://air-quality-api.open-meteo.com/v1/air-quality?latitude=${lat.toFixed(4)}&longitude=${lon.toFixed(4)}&current=pm2_5,pm10,carbon_monoxide,nitrogen_dioxide,sulphur_dioxide,ozone,us_aqi,european_aqi&hourly=pm2_5,pm10,carbon_monoxide,nitrogen_dioxide,sulphur_dioxide,ozone,us_aqi,european_aqi&timezone=auto&forecast_days=2`;
-  const wUrl = `https://api.open-meteo.com/v1/forecast?latitude=${lat.toFixed(4)}&longitude=${lon.toFixed(4)}&current=temperature_2m,relative_humidity_2m,precipitation,wind_speed_10m,wind_direction_10m&hourly=temperature_2m,wind_speed_10m,precipitation&timezone=auto&forecast_days=2`;
+  const aqUrl = `https://air-quality-api.open-meteo.com/v1/air-quality?latitude=${lat.toFixed(4)}&longitude=${lon.toFixed(4)}&current=pm2_5,pm10,carbon_monoxide,nitrogen_dioxide,sulphur_dioxide,ozone,us_aqi,european_aqi&hourly=pm2_5,pm10,carbon_monoxide,nitrogen_dioxide,sulphur_dioxide,ozone,us_aqi,european_aqi&timezone=auto&forecast_days=3`;
+  const wUrl = `https://api.open-meteo.com/v1/forecast?latitude=${lat.toFixed(4)}&longitude=${lon.toFixed(4)}&current=temperature_2m,relative_humidity_2m,precipitation,wind_speed_10m,wind_direction_10m&hourly=temperature_2m,wind_speed_10m,precipitation,uv_index&timezone=auto&forecast_days=3`;
 
   const [aqRes, wRes] = await Promise.all([fetch(aqUrl), fetch(wUrl).catch(() => null)]);
   if (!aqRes.ok) throw new Error(`Open-Meteo returned HTTP ${aqRes.status}`);
   const aq = await aqRes.json();
   const w = wRes && wRes.ok ? await wRes.json() : null;
 
-  const wMap = new Map<string, { t: number | null; ws: number | null; p: number | null }>();
+  const wMap = new Map<string, { t: number | null; ws: number | null; p: number | null; uv: number | null }>();
   if (w?.hourly?.time) {
     for (let i = 0; i < w.hourly.time.length; i++) {
       wMap.set(w.hourly.time[i], {
         t: num(w.hourly.temperature_2m?.[i]),
         ws: num(w.hourly.wind_speed_10m?.[i]),
         p: num(w.hourly.precipitation?.[i]),
+        uv: num(w.hourly.uv_index?.[i]),
       });
     }
   }
@@ -117,6 +118,7 @@ async function fetchDirectOpenMeteo(lat: number, lon: number) {
       precipitation: num(w?.current?.precipitation),
       wind_speed_10m: num(w?.current?.wind_speed_10m),
       wind_direction_10m: num(w?.current?.wind_direction_10m),
+      uv_index: wMap.get(((w?.current?.time || aq.current?.time || '') as string).slice(0, 13) + ':00')?.uv ?? null,
       time: w?.current?.time || new Date().toISOString(),
     },
     hourly,

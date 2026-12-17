@@ -1,7 +1,8 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { Mic, MicOff, Send, Volume2, VolumeX } from 'lucide-react';
+import { useAppContext } from '../contexts/AppContext';
 import { askAssistant } from '../services/apiClient';
-import type { LocationPoint } from '../types/api';
+import { LocationHeader } from '../components/layout/LocationHeader';
 
 interface SpeechRecognitionAlternativeLike {
   transcript: string;
@@ -53,11 +54,6 @@ interface ChatMessage {
   viaVoice?: boolean;
 }
 
-interface AiChatPageProps {
-  location: LocationPoint;
-  duration: 1 | 2 | 3;
-}
-
 const QUICK_QUESTIONS_EN = [
   'Can my kids play outside today?',
   'Is it good for an elderly walk?',
@@ -72,7 +68,8 @@ const QUICK_QUESTIONS_HI = [
   'आज मौसम कैसा रहेगा, बारिश होगी क्या?',
 ];
 
-export function AiChatPage({ location, duration }: AiChatPageProps) {
+export function AiChatPage() {
+  const { selectedLocation: location, duration } = useAppContext();
   const inputId = useId();
   const [chatLang, setChatLang] = useState<ChatLanguagePref>('auto');
   const [lastDetectedLang, setLastDetectedLang] = useState<'en' | 'hi'>('en');
@@ -279,10 +276,12 @@ export function AiChatPage({ location, duration }: AiChatPageProps) {
   const starterPrompts = chatLang === 'hi' ? QUICK_QUESTIONS_HI : QUICK_QUESTIONS_EN;
 
   return (
-    <section
-      aria-label="Multilingual AI Air Quality Chat"
-      className="mx-auto flex max-w-3xl flex-col rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)]"
-    >
+    <div className="space-y-8">
+      <LocationHeader />
+      <section
+        aria-label="Multilingual AI Air Quality Chat"
+        className="mx-auto flex max-w-3xl flex-col rounded-[20px] bg-[var(--bg-surface)] shadow-sm"
+      >
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--border-subtle)] px-5 py-3.5">
         <div>
           <h2 className="text-base font-semibold text-[var(--text-primary)]">
@@ -455,5 +454,6 @@ export function AiChatPage({ location, duration }: AiChatPageProps) {
         </form>
       </div>
     </section>
+    </div>
   );
 }

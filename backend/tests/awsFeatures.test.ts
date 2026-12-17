@@ -24,9 +24,9 @@ function makeEvent(
 
 test('parseHistoryDays and parseUserId enforce input bounds', () => {
   assert.equal(parseHistoryDays(undefined), 7);
-  assert.equal(parseHistoryDays('14'), 14);
+  assert.equal(parseHistoryDays('30'), 30);
   assert.throws(() => parseHistoryDays('0'), ValidationError);
-  assert.throws(() => parseHistoryDays('30'), ValidationError);
+  assert.throws(() => parseHistoryDays('99'), ValidationError);
 
   assert.equal(parseUserId(undefined), 'default-user');
   assert.equal(parseUserId('student_01'), 'student_01');
