@@ -1,9 +1,11 @@
 import { Link } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { ArrowRight, Clock, MessageCircle } from 'lucide-react';
+import { useAppContext } from '../../contexts/AppContext';
 import type { AirQualityResponseData, ApiMeta } from '../../types/api';
 import { getAqiGaugeColor } from '../../utils/aqiLabels';
 import { formatTimestampReadable } from '../../utils/formatters';
+import { AqiCharacter } from './AqiCharacter';
 import { AQIGauge } from './AQIGauge';
 
 interface AQIHeroProps {
@@ -12,6 +14,7 @@ interface AQIHeroProps {
 }
 
 export function AQIHero({ data, meta }: AQIHeroProps) {
+  const { theme } = useAppContext();
   const { current, location } = data;
   const indicatorColor = getAqiGaugeColor(current.us_aqi_category.level);
 
@@ -25,7 +28,7 @@ export function AQIHero({ data, meta }: AQIHeroProps) {
       className="overflow-hidden rounded-[24px] p-6 text-white shadow-sm sm:p-8 lg:p-10"
     >
       <div className="grid items-center gap-8 lg:grid-cols-12">
-        <div className="space-y-4 lg:col-span-7">
+        <div className="space-y-4 lg:col-span-6">
           <div className="flex flex-wrap items-center gap-2.5 text-xs">
             <span className="font-semibold uppercase tracking-widest text-[#A8E6CF]">
               Current Air Quality
@@ -80,7 +83,12 @@ export function AQIHero({ data, meta }: AQIHeroProps) {
           </div>
         </div>
 
-        <div className="flex justify-center lg:col-span-5 lg:justify-end">
+        <div className="flex flex-col items-center justify-center gap-6 sm:flex-row lg:col-span-6 lg:justify-end">
+          <AqiCharacter
+            level={current.us_aqi_category.level}
+            aqi={current.us_aqi}
+            theme={theme}
+          />
           <AQIGauge aqi={current.us_aqi} category={current.us_aqi_category} />
         </div>
       </div>
