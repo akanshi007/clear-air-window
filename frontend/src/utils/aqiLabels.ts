@@ -7,13 +7,13 @@ export interface AqiBadgeStyle {
   dot: string;
 }
 
-export type AppTheme = 'light' | 'christmas' | 'dark';
+export type AppTheme = 'light' | 'winter' | 'christmas' | 'dark';
 
 export function getAqiBadgeStyle(
   level: UsAqiCategory['level'],
   theme: AppTheme = 'light'
 ): AqiBadgeStyle {
-  if (theme === 'light' || theme === 'christmas') {
+  if (theme !== 'dark') {
     switch (level) {
       case 'good':
         return { bg: 'bg-[#EAF4EE]', text: 'text-[#144D2E]', border: 'border-[#B6DBC4]', dot: 'bg-[#1D7A46]' };

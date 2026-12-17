@@ -27,10 +27,12 @@ export function App() {
   const [theme, setTheme] = useState<AppTheme>(() => {
     try {
       const saved = localStorage.getItem('clear_air_window_theme');
-      if (saved === 'dark' || saved === 'light' || saved === 'christmas') return saved;
-      return 'christmas';
+      if (saved === 'dark' || saved === 'light' || saved === 'winter' || saved === 'christmas') {
+        return saved;
+      }
+      return 'winter';
     } catch {
-      return 'christmas';
+      return 'winter';
     }
   });
 
@@ -55,7 +57,7 @@ export function App() {
 
   return (
     <div className="relative flex min-h-screen flex-col bg-[var(--bg-canvas)] text-[var(--text-primary)]">
-      {theme === 'christmas' && <SnowfallOverlay />}
+      {(theme === 'winter' || theme === 'christmas') && <SnowfallOverlay variant={theme} />}
 
       <div className="relative z-10 flex min-h-screen flex-col">
         <Navbar
@@ -130,7 +132,8 @@ export function App() {
         <footer className="border-t border-[var(--border-subtle)] bg-[var(--bg-surface)]">
           <div className="mx-auto flex w-full max-w-5xl flex-wrap items-center justify-between gap-2 px-4 py-3 text-xs text-[var(--text-secondary)] sm:px-6">
             <span>
-              Clear Air Window{theme === 'christmas' ? ' · Winter Edition' : ''} · Open-Meteo Forecast
+              Clear Air Window
+              {theme === 'christmas' ? ' · Merry Christmas' : theme === 'winter' ? ' · Winter Edition' : ''} · Open-Meteo Forecast
               {meta ? ` · Updated ${formatTimestampReadable(meta.fetched_at)}` : ''}
             </span>
             <AwsStatusBar />

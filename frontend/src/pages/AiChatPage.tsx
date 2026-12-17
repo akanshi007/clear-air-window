@@ -59,17 +59,17 @@ interface AiChatPageProps {
 }
 
 const QUICK_QUESTIONS_EN = [
-  'When is the cleanest time to go out today?',
-  'Is the air okay for a walk right now?',
-  'Why is pollution at this level today?',
-  'How will air quality change over 24 hours?',
+  'Can my kids play outside today?',
+  'Is it good for an elderly walk?',
+  'Is tonight okay for an outdoor party?',
+  'Will it rain or feel cold today?',
 ];
 
 const QUICK_QUESTIONS_HI = [
-  'आज बाहर टहलने के लिए सबसे साफ समय कब है?',
-  'क्या अभी हवा की स्थिति बाहर जाने लायक है?',
-  'आज प्रदूषण ज्यादा क्यों है?',
-  'अगले 24 घंटे में हवा कैसी रहेगी?',
+  'क्या बच्चे आज बाहर खेल सकते हैं?',
+  'बुजुर्गों के टहलने के लिए कौन सा समय ठीक है?',
+  'क्या आज शाम पार्टी के लिए मौसम और हवा ठीक है?',
+  'आज मौसम कैसा रहेगा, बारिश होगी क्या?',
 ];
 
 export function AiChatPage({ location, duration }: AiChatPageProps) {

@@ -28,11 +28,18 @@ function getSeriesMeta(theme: AppTheme): Record<
   PollutantSeries,
   { label: string; unit: string; stroke: string; fill: string }
 > {
+  if (theme === 'winter') {
+    return {
+      pm2_5: { label: 'PM2.5', unit: 'µg/m³', stroke: '#0369a1', fill: '#bae6fd' },
+      pm10: { label: 'PM10', unit: 'µg/m³', stroke: '#1d4ed8', fill: '#dbeafe' },
+      us_aqi: { label: 'US AQI', unit: 'index', stroke: '#0e7490', fill: '#cffafe' },
+    };
+  }
   if (theme === 'christmas') {
     return {
       pm2_5: { label: 'PM2.5', unit: 'µg/m³', stroke: '#166534', fill: '#dcfce7' },
       pm10: { label: 'PM10', unit: 'µg/m³', stroke: '#b91c1c', fill: '#fee2e2' },
-      us_aqi: { label: 'US AQI', unit: 'index', stroke: '#0369a1', fill: '#e0f2fe' },
+      us_aqi: { label: 'US AQI', unit: 'index', stroke: '#b45309', fill: '#fef3c7' },
     };
   }
   if (theme === 'light') {

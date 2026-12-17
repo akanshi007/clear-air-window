@@ -455,18 +455,39 @@ export async function fallbackAskAssistant(
         /\b(kya|kab|kaise|kyun|aaj|kal|bahar|hawa|pradushan|saaf|samay|namaste|batao)\b/i.test(q)));
 
   const pm = aq.data.current.pm2_5 !== null ? `${aq.data.current.pm2_5.toFixed(1)} µg/m³` : 'N/A';
-  const aqi = aq.data.current.us_aqi !== null ? Math.round(aq.data.current.us_aqi) : 'N/A';
+  const aqiNum = aq.data.current.us_aqi;
+  const aqi = aqiNum !== null ? Math.round(aqiNum) : 'N/A';
+  const temp = aq.data.weather.temperature_2m !== null ? `${aq.data.weather.temperature_2m.toFixed(1)}°C` : 'N/A';
   const wind = aq.data.weather.wind_speed_10m !== null ? `${aq.data.weather.wind_speed_10m.toFixed(1)} km/h` : 'N/A';
+  const slot = top ? `${top.start.slice(11, 16)} to ${top.end.slice(11, 16)} (${top.average_pm25.toFixed(1)} µg/m³)` : '';
 
   let answer: string;
   if (isHindi) {
-    answer = `${name} में अभी PM2.5 स्तर ${pm} और US AQI ${aqi} है।${top ? ` बाहर जाने के लिए सबसे साफ ${duration} घंटे का समय ${top.start.slice(11, 16)} से ${top.end.slice(11, 16)} (${top.average_pm25.toFixed(1)} µg/m³) है।` : ''}`;
-  } else if (/why|wind|high|pollut/.test(q)) {
-    answer = `${name} currently has PM2.5 at ${pm} (US AQI ${aqi}) with wind speed at ${wind}. ${top ? `The cleanest ${duration}-hour window today is ${top.start.slice(11, 16)} to ${top.end.slice(11, 16)} (${top.average_pm25.toFixed(1)} µg/m³).` : ''}`;
-  } else if (/walk|run|out|best|when|window/.test(q) && top) {
-    answer = `For a ${duration}-hour outing in ${name}, the cleanest window is ${top.start.slice(11, 16)} to ${top.end.slice(11, 16)} with an average PM2.5 of ${top.average_pm25.toFixed(1)} µg/m³.`;
+    if (/बच्च|खेल|bachch|kid|child|play/.test(q)) {
+      answer =
+        aqiNum !== null && aqiNum > 150
+          ? `${name} में अभी US AQI ${aqi} है, इसलिए बच्चों के लिए अभी घर के अंदर खेलना बेहतर है।${slot ? ` सबसे साफ समय ${slot} रहेगा।` : ''}`
+          : `${name} में अभी US AQI ${aqi} है। बच्चे बाहर खेल सकते हैं${slot ? `, सबसे अच्छा समय ${slot} रहेगा` : ''}।`;
+    } else if (/बुजुर्ग|दादा|दादी|bujurg|elder|senior/.test(q)) {
+      answer = `${name} में अभी US AQI ${aqi} और तापमान ${temp} है। बुजुर्ग हल्की सैर के लिए${slot ? ` ${slot} का समय चुन सकते हैं` : ' बाहर जा सकते हैं'}।`;
+    } else if (/पार्टी|party|picnic|पिकनिक/.test(q)) {
+      answer = `${name} में पार्टी के लिए तापमान ${temp} और PM2.5 ${pm} है।${aqiNum !== null && aqiNum > 150 ? ' हवा भारी होने से इनडोर जगह बेहतर रहेगी।' : ' मौसम ठीक है।'}`;
+    } else {
+      answer = `${name} में अभी PM2.5 स्तर ${pm}, US AQI ${aqi} और तापमान ${temp} है।${slot ? ` बाहर जाने के लिए सबसे साफ समय ${slot} है।` : ''}`;
+    }
+  } else if (/kid|child|play|park/.test(q)) {
+    answer =
+      aqiNum !== null && aqiNum > 150
+        ? `Air quality in ${name} is Unhealthy (US AQI ${aqi}), so indoor play is safer for kids right now.${slot ? ` If going out briefly, ${slot} is cleanest.` : ''}`
+        : `Air quality in ${name} is ${aq.data.current.us_aqi_category.label} (US AQI ${aqi}). Kids can play outside${slot ? `, with ${slot} being cleanest` : ''}.`;
+  } else if (/elder|senior|grandparent/.test(q)) {
+    answer = `In ${name}, US AQI is ${aqi} and temperature is ${temp}. For elderly walks,${slot ? ` ${slot} is the cleanest window` : ' take it easy outdoors'}.`;
+  } else if (/party|picnic|rooftop|event/.test(q)) {
+    answer = `In ${name}, temperature is ${temp} and PM2.5 is ${pm} (US AQI ${aqi}).${aqiNum !== null && aqiNum > 150 ? ' An indoor or covered space is more comfortable.' : ' Conditions look okay for a gathering.'}`;
+  } else if (/weather|rain|cold|temp|jacket/.test(q)) {
+    answer = `${name} is currently ${temp} with ${aq.data.weather.relative_humidity_2m ?? 'N/A'}% humidity and wind at ${wind}.`;
   } else {
-    answer = `${name} currently has PM2.5 at ${pm} (US AQI ${aqi}, ${aq.data.current.us_aqi_category.label}).${top ? ` The cleanest ${duration}-hour window today is ${top.start.slice(11, 16)} to ${top.end.slice(11, 16)} (${top.average_pm25.toFixed(1)} µg/m³).` : ''}`;
+    answer = `${name} currently has PM2.5 at ${pm} (US AQI ${aqi}, ${aq.data.current.us_aqi_category.label}) and temperature ${temp}.${slot ? ` The cleanest ${duration}-hour window today is ${slot}.` : ''}`;
   }
   return {
     data: {

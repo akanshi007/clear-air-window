@@ -194,4 +194,41 @@ test('grounded pollution assistant answers strictly from live context', async ()
   assert.equal(hindiResponse.language, 'hi');
   assert.match(hindiResponse.answer, /[\u0900-\u097F]/);
   assert.match(hindiResponse.answer, /2:00 PM से 4:00 PM/);
+
+  const partyResponse = await askPollutionAssistant({
+    question: 'Is it good for an outdoor rooftop party tonight?',
+    locationName: 'Kolkata',
+    bundle,
+    recommendations,
+    trendInsight: {
+      direction: 'Falling',
+      change_percent: -18,
+      peak_hour: '2026-12-17T08:00',
+      peak_pm25: 62,
+      lowest_hour: '2026-12-17T15:00',
+      lowest_pm25: 26,
+      spike_hours: [],
+      summary: 'PM2.5 is projected to ease across the day.',
+    },
+  });
+  assert.match(partyResponse.answer, /party|gathering/i);
+
+  const elderHindiResponse = await askPollutionAssistant({
+    question: 'क्या बुजुर्ग लोग आज टहलने जा सकते हैं?',
+    locationName: 'Kolkata',
+    bundle,
+    recommendations,
+    trendInsight: {
+      direction: 'Falling',
+      change_percent: -18,
+      peak_hour: '2026-12-17T08:00',
+      peak_pm25: 62,
+      lowest_hour: '2026-12-17T15:00',
+      lowest_pm25: 26,
+      spike_hours: [],
+      summary: 'PM2.5 is projected to ease across the day.',
+    },
+  });
+  assert.equal(elderHindiResponse.language, 'hi');
+  assert.match(elderHindiResponse.answer, /बुजुर्ग/);
 });
