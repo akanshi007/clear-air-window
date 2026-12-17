@@ -145,7 +145,36 @@ test('alerts handler validates deletions and rejects invalid threshold', async (
       uv_index: 3,
       time: nowIso,
     },
-    hourly: [],
+    hourly: [
+      {
+        time: new Date(Date.now() + 19800 * 1000).toISOString().slice(0, 11) + '06:00',
+        pm2_5: 19,
+        pm10: 36,
+        carbon_monoxide: 200,
+        nitrogen_dioxide: 11,
+        sulphur_dioxide: 4,
+        ozone: 42,
+        us_aqi: 68,
+        european_aqi: 28,
+        temperature_2m: 18,
+        wind_speed_10m: 9,
+        precipitation: 0,
+      },
+      {
+        time: new Date(Date.now() + 19800 * 1000 + 86400 * 1000).toISOString().slice(0, 11) + '07:00',
+        pm2_5: 18,
+        pm10: 34,
+        carbon_monoxide: 190,
+        nitrogen_dioxide: 10,
+        sulphur_dioxide: 4,
+        ozone: 41,
+        us_aqi: 65,
+        european_aqi: 26,
+        temperature_2m: 19,
+        wind_speed_10m: 10,
+        precipitation: 0,
+      },
+    ],
     source: 'Offline test cache',
     data_type: 'model_forecast',
     fetched_at: nowIso,
@@ -182,16 +211,37 @@ test('alerts handler validates deletions and rejects invalid threshold', async (
       enabled: true,
       created_at: nowIso,
     },
+    {
+      alert_id: 'rule-slot-walk',
+      user_id: 'tester-1',
+      location_name: 'Gorakhpur',
+      activity_name: 'Slot Walk',
+      time_window_start: '06:00',
+      time_window_end: '09:00',
+      lat: testLat,
+      lon: testLon,
+      pollutant: 'us_aqi',
+      condition: 'below',
+      threshold: 120,
+      notification_destination: 'ananya@example.com',
+      mobile_destination: '9876543210',
+      enabled: true,
+      created_at: nowIso,
+    },
   ];
 
   const evals = await evaluateAlertRules(sampleRules);
-  assert.equal(evals.length, 2);
+  assert.equal(evals.length, 3);
   assert.equal(evals[0]?.triggered, true);
   assert.equal(evals[0]?.condition, 'below');
   assert.equal(evals[0]?.activity_name, 'Morning Walk');
   assert.ok(evals[0]?.preview_text?.includes('Right Time Alert'));
   assert.ok(evals[0]?.message.includes('Right time for Morning Walk'));
   assert.equal(evals[1]?.triggered, false);
+  assert.equal(evals[2]?.triggered, true);
+  assert.equal(evals[2]?.time_window_start, '06:00');
+  assert.equal(evals[2]?.time_window_end, '09:00');
+  assert.ok((evals[2]?.matched_slot_hours?.length ?? 0) >= 1);
 
   const softRes = await askPollutionAssistant({
     question: 'Can parents send children outside to play right now?',

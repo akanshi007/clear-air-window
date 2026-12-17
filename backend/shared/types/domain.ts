@@ -160,6 +160,8 @@ export interface AlertRule {
   pollutant: AlertPollutant;
   condition?: AlertCondition;
   activity_name?: string;
+  time_window_start?: string;
+  time_window_end?: string;
   threshold: number;
   enabled: boolean;
   notification_destination: string;
@@ -174,6 +176,9 @@ export interface AlertEvaluationItem {
   alert_id: string;
   location_name: string;
   activity_name?: string;
+  time_window_start?: string;
+  time_window_end?: string;
+  matched_slot_hours?: string[];
   pollutant: AlertPollutant;
   condition: AlertCondition;
   threshold: number;
@@ -182,6 +187,9 @@ export interface AlertEvaluationItem {
   sns_published: boolean;
   sms_published?: boolean;
   email_published?: boolean;
+  email_provider?: 'gmail-smtp' | 'amazon-sns' | 'local';
+  sms_provider?: 'amazon-sns' | 'local';
+  delivery_note?: string;
   message: string;
   preview_text?: string;
 }

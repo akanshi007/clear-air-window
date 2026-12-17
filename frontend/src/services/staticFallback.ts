@@ -400,6 +400,8 @@ export function fallbackSaveAlert(input: {
   pollutant: AlertPollutant;
   condition?: AlertCondition;
   activity_name?: string;
+  time_window_start?: string;
+  time_window_end?: string;
   threshold: number;
   notification_destination: string;
   mobile_destination?: string;
@@ -426,26 +428,78 @@ export function fallbackDeleteAlert(alertId: string, userId?: string): boolean {
   return next.length !== list.length;
 }
 
+function isClockInSlotFallback(hhmm: string, start: string, end: string): boolean {
+  return start <= end ? hhmm >= start && hhmm <= end : hhmm >= start || hhmm <= end;
+}
+
+function fmt12Fallback(hhmm: string): string {
+  const [hStr, mStr = '00'] = hhmm.split(':');
+  const h = Number(hStr);
+  if (!Number.isFinite(h)) return hhmm;
+  const suffix = h >= 12 ? 'PM' : 'AM';
+  const h12 = h % 12 === 0 ? 12 : h % 12;
+  return `${h12}:${mStr} ${suffix}`;
+}
+
 export async function fallbackEvaluateAlerts(userId?: string): Promise<AlertEvaluationItem[]> {
   const rules = fallbackListAlerts(userId);
   const out: AlertEvaluationItem[] = [];
   for (const r of rules) {
-    const aq = await fallbackAirQuality(r.lat, r.lon, r.location_name);
-    const val = r.pollutant === 'pm2_5' ? aq.data.current.pm2_5 : r.pollutant === 'pm10' ? aq.data.current.pm10 : aq.data.current.us_aqi;
+    const [aq, fc] = await Promise.all([
+      fallbackAirQuality(r.lat, r.lon, r.location_name),
+      r.time_window_start && r.time_window_end
+        ? fallbackForecast(r.lat, r.lon, r.location_name, 24)
+        : Promise.resolve(null),
+    ]);
+
     const condition: AlertCondition = r.condition ?? 'above';
-    const triggered = val !== null && (condition === 'below' ? val < r.threshold : val > r.threshold);
+    let val = r.pollutant === 'pm2_5' ? aq.data.current.pm2_5 : r.pollutant === 'pm10' ? aq.data.current.pm10 : aq.data.current.us_aqi;
+    let triggered = val !== null && (condition === 'below' ? val < r.threshold : val > r.threshold);
+    let matchedSlotHours: string[] | undefined;
+
+    if (r.time_window_start && r.time_window_end && fc?.data.hourly) {
+      const slotPts = fc.data.hourly.slice(0, 24).filter((pt) =>
+        isClockInSlotFallback(pt.time.slice(11, 16), r.time_window_start!, r.time_window_end!)
+      );
+      const readPt = (p: HourlyForecastPoint) =>
+        r.pollutant === 'pm2_5' ? p.pm2_5 : r.pollutant === 'pm10' ? p.pm10 : p.us_aqi;
+      const matches = slotPts.filter((p) => {
+        const pv = readPt(p);
+        return pv !== null && (condition === 'below' ? pv < r.threshold : pv > r.threshold);
+      });
+      if (matches.length > 0) {
+        const mVals = matches.map(readPt).filter((x): x is number => x !== null);
+        val = condition === 'below' ? Math.min(...mVals) : Math.max(...mVals);
+        triggered = true;
+        matchedSlotHours = matches.map((p) => p.time);
+      } else {
+        const sVals = slotPts.map(readPt).filter((x): x is number => x !== null);
+        if (sVals.length > 0) {
+          val = condition === 'below' ? Math.min(...sVals) : Math.max(...sVals);
+        }
+        triggered = false;
+      }
+    }
+
     const metric = r.pollutant === 'pm2_5' ? 'PM2.5' : r.pollutant === 'pm10' ? 'PM10' : 'US AQI';
     const activity = r.activity_name?.trim() || 'your activity';
+    const slotText =
+      r.time_window_start && r.time_window_end
+        ? ` (${fmt12Fallback(r.time_window_start)} – ${fmt12Fallback(r.time_window_end)})`
+        : '';
     const preview =
       triggered && val !== null
         ? condition === 'below'
-          ? `Clear Air Window — Right Time Alert!\nGood news! Now is a great time for ${activity} in ${r.location_name}. ${metric} is ${val.toFixed(1)} (below ${r.threshold}).`
-          : `Clear Air Window — Air Alert\nHeads up for ${activity} in ${r.location_name}: ${metric} is ${val.toFixed(1)} (above ${r.threshold}).`
+          ? `Clear Air Window — Right Time Alert!\nGood news!${slotText ? ` During ${slotText.slice(2, -1)}, air looks ready` : ' Now is a great time'} for ${activity} in ${r.location_name}. ${metric} is ${val.toFixed(1)} (below ${r.threshold}).`
+          : `Clear Air Window — Air Alert\nHeads up for ${activity}${slotText} in ${r.location_name}: ${metric} is ${val.toFixed(1)} (above ${r.threshold}).`
         : undefined;
     out.push({
       alert_id: r.alert_id,
       location_name: r.location_name,
       activity_name: r.activity_name,
+      time_window_start: r.time_window_start,
+      time_window_end: r.time_window_end,
+      matched_slot_hours: matchedSlotHours,
       pollutant: r.pollutant,
       condition,
       threshold: r.threshold,
@@ -454,14 +508,17 @@ export async function fallbackEvaluateAlerts(userId?: string): Promise<AlertEval
       sns_published: false,
       sms_published: false,
       email_published: false,
+      email_provider: 'local',
+      sms_provider: 'local',
+      delivery_note: 'Static browser preview mode — run the backend server with SMTP_USER/SMTP_PASS & AWS credentials for live Gmail & SMS dispatch.',
       preview_text: preview,
       message: triggered
         ? condition === 'below'
-          ? `Right time for ${activity}! ${metric} in ${r.location_name} is ${val?.toFixed(1)} (below your ${r.threshold} goal).`
-          : `Caution for ${activity}: ${metric} in ${r.location_name} is ${val?.toFixed(1)} (above ${r.threshold}).`
+          ? `Right time for ${activity}${slotText}! ${metric} in ${r.location_name} is ${val?.toFixed(1)} (below your ${r.threshold} goal).`
+          : `Caution for ${activity}${slotText}: ${metric} in ${r.location_name} is ${val?.toFixed(1)} (above ${r.threshold}).`
         : condition === 'below'
-          ? `Waiting: ${metric} in ${r.location_name} is ${val?.toFixed(1) ?? 'N/A'} (goal: below ${r.threshold} for ${activity}).`
-          : `${metric} in ${r.location_name} (${val?.toFixed(1) ?? 'N/A'}) is safely within ${r.threshold}.`,
+          ? `Waiting${slotText}: ${metric} in ${r.location_name} is ${val?.toFixed(1) ?? 'N/A'} (goal: below ${r.threshold} for ${activity}).`
+          : `${metric} in ${r.location_name}${slotText} (${val?.toFixed(1) ?? 'N/A'}) is safely within ${r.threshold}.`,
     });
   }
   return out;

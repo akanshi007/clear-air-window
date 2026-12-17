@@ -1,5 +1,5 @@
 import { AnimatePresence, motion } from 'framer-motion';
-import { BellRing, Mail, MessageSquare, Sparkles, X } from 'lucide-react';
+import { BellRing, Clock, Mail, MessageSquare, Sparkles, X } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { useAppContext } from '../../contexts/AppContext';
 import type { AlertEvaluationItem } from '../../types/api';
@@ -7,6 +7,15 @@ import type { AlertEvaluationItem } from '../../types/api';
 interface ActivityAlertBannerProps {
   evaluations: AlertEvaluationItem[];
   onDismiss: (alertId: string) => void;
+}
+
+function fmt12(hhmm: string): string {
+  const [hStr, mStr = '00'] = hhmm.split(':');
+  const h = Number(hStr);
+  if (!Number.isFinite(h)) return hhmm;
+  const suffix = h >= 12 ? 'PM' : 'AM';
+  const h12 = h % 12 === 0 ? 12 : h % 12;
+  return `${h12}:${mStr} ${suffix}`;
 }
 
 export function ActivityAlertBanner({ evaluations, onDismiss }: ActivityAlertBannerProps) {
@@ -24,6 +33,10 @@ export function ActivityAlertBanner({ evaluations, onDismiss }: ActivityAlertBan
           const metric =
             ev.pollutant === 'pm2_5' ? 'PM2.5' : ev.pollutant === 'pm10' ? 'PM10' : 'US AQI';
           const activity = ev.activity_name?.trim() || 'your outdoor activity';
+          const slotLabel =
+            ev.time_window_start && ev.time_window_end
+              ? `${fmt12(ev.time_window_start)} – ${fmt12(ev.time_window_end)}`
+              : null;
 
           return (
             <motion.div
@@ -71,6 +84,12 @@ export function ActivityAlertBanner({ evaluations, onDismiss }: ActivityAlertBan
                       <span className="text-xs font-medium text-[var(--text-secondary)]">
                         {ev.location_name}
                       </span>
+                      {slotLabel && (
+                        <span className="inline-flex items-center gap-1 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 py-0.5 text-[11px] font-semibold text-[var(--text-primary)]">
+                          <Clock className="h-3 w-3 text-[var(--accent)]" aria-hidden="true" />
+                          {slotLabel}
+                        </span>
+                      )}
                     </div>
 
                     <h3
@@ -88,11 +107,19 @@ export function ActivityAlertBanner({ evaluations, onDismiss }: ActivityAlertBan
                     <div className="flex flex-wrap items-center gap-2 pt-1 text-[11px] font-medium">
                       <span className="inline-flex items-center gap-1 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 py-1 text-[var(--text-primary)]">
                         <MessageSquare className="h-3 w-3 text-[var(--accent)]" aria-hidden="true" />
-                        SMS: {ev.sms_published ? 'Dispatched via Amazon SNS' : 'Ready (local preview)'}
+                        SMS:{' '}
+                        {ev.sms_published
+                          ? 'Dispatched via Amazon SNS'
+                          : 'Local preview (add AWS keys)'}
                       </span>
                       <span className="inline-flex items-center gap-1 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 py-1 text-[var(--text-primary)]">
                         <Mail className="h-3 w-3 text-[var(--accent)]" aria-hidden="true" />
-                        Email: {ev.email_published ? 'Dispatched via Amazon SNS' : 'Ready (local preview)'}
+                        Gmail:{' '}
+                        {ev.email_published
+                          ? ev.email_provider === 'gmail-smtp'
+                            ? 'Sent directly to Gmail'
+                            : 'Sent via Amazon SNS'
+                          : 'Local preview (add SMTP / SNS)'}
                       </span>
                       <span className="text-[var(--text-muted)]">
                         Target: {metric} {ev.condition === 'below' ? '<' : '>'} {ev.threshold}
@@ -100,7 +127,7 @@ export function ActivityAlertBanner({ evaluations, onDismiss }: ActivityAlertBan
                     </div>
 
                     {ev.preview_text && (
-                      <div className="mt-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)]/85 px-3.5 py-2.5 text-xs text-[var(--text-secondary)] whitespace-pre-line">
+                      <div className="mt-2 whitespace-pre-line rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)]/85 px-3.5 py-2.5 text-xs text-[var(--text-secondary)]">
                         {ev.preview_text}
                       </div>
                     )}

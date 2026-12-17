@@ -1,5 +1,16 @@
 import { useEffect, useId, useRef, useState } from 'react';
-import { ArrowLeft, CheckCircle2, LogOut, Mail, Phone, Sparkles, User, X } from 'lucide-react';
+import {
+  ArrowLeft,
+  CheckCircle2,
+  KeyRound,
+  LogOut,
+  Mail,
+  Phone,
+  Sparkles,
+  Trash2,
+  User,
+  X,
+} from 'lucide-react';
 import { useAppContext } from '../../contexts/AppContext';
 import type { UserProfile } from '../../types/api';
 
@@ -17,14 +28,33 @@ declare global {
             opts: { theme?: string; size?: string; width?: number; text?: string }
           ) => void;
         };
+        oauth2?: {
+          initTokenClient: (cfg: {
+            client_id: string;
+            scope: string;
+            callback: (res: { access_token?: string; error?: string }) => void;
+          }) => {
+            requestAccessToken: (opts?: { prompt?: string }) => void;
+          };
+        };
       };
     };
   }
 }
 
-const GOOGLE_CLIENT_ID =
+const ENV_GOOGLE_CLIENT_ID =
   (import.meta.env.VITE_GOOGLE_CLIENT_ID as string | undefined)?.trim() || '';
-const GOOGLE_ACCOUNTS_KEY = 'clear_air_window_google_accounts_v1';
+const GOOGLE_CLIENT_ID_STORAGE_KEY = 'clear_air_window_google_client_id_v1';
+const SAVED_ACCOUNTS_KEY = 'clear_air_window_google_accounts_v1';
+
+function getEffectiveGoogleClientId(): string {
+  if (ENV_GOOGLE_CLIENT_ID) return ENV_GOOGLE_CLIENT_ID;
+  try {
+    return localStorage.getItem(GOOGLE_CLIENT_ID_STORAGE_KEY)?.trim() || '';
+  } catch {
+    return '';
+  }
+}
 
 function decodeGoogleJwt(token: string): Partial<UserProfile> | null {
   try {
@@ -53,7 +83,8 @@ function decodeGoogleJwt(token: string): Partial<UserProfile> | null {
 }
 
 function deriveNameFromEmail(email: string): { first: string; last: string } {
-  const local = (email.split('@')[0] || 'User').replace(/[0-9_+]+$/g, '') || email.split('@')[0] || 'User';
+  const local =
+    (email.split('@')[0] || 'User').replace(/[0-9_+]+$/g, '') || email.split('@')[0] || 'User';
   const parts = local
     .split(/[._-]+/)
     .map((p) => p.trim())
@@ -65,24 +96,36 @@ function deriveNameFromEmail(email: string): { first: string; last: string } {
   return { first: cap(parts[0] || 'User'), last: '' };
 }
 
-function loadRecentGoogleAccounts(): UserProfile[] {
+function loadSavedAccounts(): UserProfile[] {
   try {
-    const raw = localStorage.getItem(GOOGLE_ACCOUNTS_KEY);
+    const raw = localStorage.getItem(SAVED_ACCOUNTS_KEY);
     return raw ? (JSON.parse(raw) as UserProfile[]) : [];
   } catch {
     return [];
   }
 }
 
-function saveRecentGoogleAccount(profile: UserProfile): UserProfile[] {
-  const existing = loadRecentGoogleAccounts().filter(
+function saveAccountToList(profile: UserProfile): UserProfile[] {
+  const existing = loadSavedAccounts().filter(
     (a) => a.email.toLowerCase() !== profile.email.toLowerCase()
   );
-  const next = [profile, ...existing].slice(0, 4);
+  const next = [profile, ...existing].slice(0, 6);
   try {
-    localStorage.setItem(GOOGLE_ACCOUNTS_KEY, JSON.stringify(next));
+    localStorage.setItem(SAVED_ACCOUNTS_KEY, JSON.stringify(next));
   } catch {
     // ignore storage errors
+  }
+  return next;
+}
+
+function removeAccountFromList(emailToRemove: string): UserProfile[] {
+  const next = loadSavedAccounts().filter(
+    (a) => a.email.toLowerCase() !== emailToRemove.toLowerCase()
+  );
+  try {
+    localStorage.setItem(SAVED_ACCOUNTS_KEY, JSON.stringify(next));
+  } catch {
+    // ignore
   }
   return next;
 }
@@ -130,40 +173,33 @@ export function LoginModal() {
   const googleEmailId = useId();
   const googleNameId = useId();
   const googleMobileId = useId();
+  const oauthClientIdInputId = useId();
 
   const [step, setStep] = useState<'main' | 'google'>('main');
-  const [recentGoogleAccounts, setRecentGoogleAccounts] = useState<UserProfile[]>(() =>
-    loadRecentGoogleAccounts()
-  );
+  const [savedAccounts, setSavedAccounts] = useState<UserProfile[]>(() => loadSavedAccounts());
 
   const [firstName, setFirstName] = useState(userProfile?.first_name ?? '');
   const [lastName, setLastName] = useState(userProfile?.last_name ?? '');
   const [mobile, setMobile] = useState(userProfile?.mobile ?? '');
   const [email, setEmail] = useState(userProfile?.email ?? '');
 
-  const [googleEmail, setGoogleEmail] = useState(
-    userProfile?.auth_provider === 'google' ? userProfile.email : ''
-  );
-  const [googleDisplayName, setGoogleDisplayName] = useState(
-    userProfile?.auth_provider === 'google'
-      ? `${userProfile.first_name} ${userProfile.last_name}`.trim()
-      : ''
-  );
-  const [googleMobile, setGoogleMobile] = useState(userProfile?.mobile ?? '');
+  const [googleEmail, setGoogleEmail] = useState('');
+  const [googleDisplayName, setGoogleDisplayName] = useState('');
+  const [googleMobile, setGoogleMobile] = useState('');
+
+  const [customClientId, setCustomClientId] = useState(() => getEffectiveGoogleClientId());
+  const [showOauthConfig, setShowOauthConfig] = useState(false);
 
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  const activeClientId = customClientId.trim();
 
   useEffect(() => {
     setFirstName(userProfile?.first_name ?? '');
     setLastName(userProfile?.last_name ?? '');
     setMobile(userProfile?.mobile ?? '');
     setEmail(userProfile?.email ?? '');
-    if (userProfile?.auth_provider === 'google') {
-      setGoogleEmail(userProfile.email);
-      setGoogleDisplayName(`${userProfile.first_name} ${userProfile.last_name}`.trim());
-    }
-    setGoogleMobile(userProfile?.mobile ?? '');
   }, [userProfile, loginModalOpen]);
 
   useEffect(() => {
@@ -174,10 +210,11 @@ export function LoginModal() {
       if (!dialog.open) {
         dialog.showModal();
       }
-      setRecentGoogleAccounts(loadRecentGoogleAccounts());
+      setSavedAccounts(loadSavedAccounts());
     } else if (dialog.open) {
       dialog.close();
       setStep('main');
+      setShowOauthConfig(false);
       setError(null);
     }
   }, [loginModalOpen]);
@@ -188,14 +225,35 @@ export function LoginModal() {
     }
   }, [step]);
 
-  // Optional live Google Identity Services button when VITE_GOOGLE_CLIENT_ID is configured
-  useEffect(() => {
-    if (!loginModalOpen || !GOOGLE_CLIENT_ID || !googleBtnRef.current) return;
+  function ensureGsiScriptLoaded(onReady: () => void) {
+    if (window.google?.accounts) {
+      onReady();
+      return;
+    }
+    const existing = document.querySelector<HTMLScriptElement>(
+      'script[src="https://accounts.google.com/gsi/client"]'
+    );
+    if (existing) {
+      existing.addEventListener('load', onReady, { once: true });
+      return;
+    }
+    const script = document.createElement('script');
+    script.src = 'https://accounts.google.com/gsi/client';
+    script.async = true;
+    script.defer = true;
+    script.onload = onReady;
+    script.onerror = () => setError('Could not load Google Sign-In script (check network connection).');
+    document.head.appendChild(script);
+  }
 
-    function initGis() {
+  // Render GIS button when an OAuth Client ID is available
+  useEffect(() => {
+    if (!loginModalOpen || !activeClientId || !googleBtnRef.current) return;
+
+    ensureGsiScriptLoaded(() => {
       if (!window.google?.accounts?.id || !googleBtnRef.current) return;
       window.google.accounts.id.initialize({
-        client_id: GOOGLE_CLIENT_ID,
+        client_id: activeClientId,
         callback: (response) => {
           if (!response.credential) return;
           const decoded = decodeGoogleJwt(response.credential);
@@ -210,7 +268,7 @@ export function LoginModal() {
             mobile: mobile.trim() || undefined,
             auth_provider: 'google',
           };
-          setRecentGoogleAccounts(saveRecentGoogleAccount(nextProfile));
+          setSavedAccounts(saveAccountToList(nextProfile));
           void saveUserProfile(nextProfile).then(() => setLoginModalOpen(false));
         },
       });
@@ -221,34 +279,95 @@ export function LoginModal() {
         width: 340,
         text: 'continue_with',
       });
-    }
+    });
+  }, [loginModalOpen, activeClientId, step, mobile, saveUserProfile, setLoginModalOpen]);
 
-    if (window.google?.accounts?.id) {
-      initGis();
+  function openPcGoogleAccountPicker() {
+    setError(null);
+    if (!activeClientId) {
+      setShowOauthConfig(true);
+      setStep('google');
       return;
     }
 
-    const script = document.createElement('script');
-    script.src = 'https://accounts.google.com/gsi/client';
-    script.async = true;
-    script.defer = true;
-    script.onload = initGis;
-    document.head.appendChild(script);
-  }, [loginModalOpen, mobile, saveUserProfile, setLoginModalOpen]);
+    ensureGsiScriptLoaded(() => {
+      const oauth2 = window.google?.accounts?.oauth2;
+      if (!oauth2) {
+        setError('Google OAuth picker could not initialize. Enter your Google ID below.');
+        setStep('google');
+        return;
+      }
+
+      const tokenClient = oauth2.initTokenClient({
+        client_id: activeClientId,
+        scope: 'openid email profile',
+        callback: (res) => {
+          if (!res.access_token) {
+            setError(res.error || 'Google sign-in was cancelled.');
+            return;
+          }
+          void fetch('https://www.googleapis.com/oauth2/v3/userinfo', {
+            headers: { Authorization: `Bearer ${res.access_token}` },
+          })
+            .then((r) => r.json())
+            .then((info: { given_name?: string; family_name?: string; name?: string; email?: string }) => {
+              if (!info.email) {
+                setError('Google account email was not returned.');
+                return;
+              }
+              const first = info.given_name || info.name?.split(' ')[0] || 'User';
+              const last = info.family_name || info.name?.split(' ').slice(1).join(' ') || '';
+              const nextProfile: UserProfile = {
+                first_name: first,
+                last_name: last,
+                email: info.email,
+                mobile: mobile.trim() || undefined,
+                auth_provider: 'google',
+              };
+              setSavedAccounts(saveAccountToList(nextProfile));
+              return saveUserProfile(nextProfile).then(() => setLoginModalOpen(false));
+            })
+            .catch(() => setError('Failed to retrieve Google account profile.'));
+        },
+      });
+      tokenClient.requestAccessToken({ prompt: 'select_account' });
+    });
+  }
+
+  function handleSaveClientId() {
+    const cleaned = customClientId.trim();
+    try {
+      if (cleaned) {
+        localStorage.setItem(GOOGLE_CLIENT_ID_STORAGE_KEY, cleaned);
+      } else {
+        localStorage.removeItem(GOOGLE_CLIENT_ID_STORAGE_KEY);
+      }
+      setShowOauthConfig(false);
+      setError(null);
+    } catch {
+      // ignore
+    }
+  }
 
   async function completeLogin(profile: UserProfile) {
     setError(null);
     setSaving(true);
     try {
+      setSavedAccounts(saveAccountToList(profile));
       await saveUserProfile(profile);
-      if (profile.auth_provider === 'google') {
-        setRecentGoogleAccounts(saveRecentGoogleAccount(profile));
-      }
       setLoginModalOpen(false);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Unable to save profile right now.');
     } finally {
       setSaving(false);
+    }
+  }
+
+  async function handleRemoveAccount(accEmail: string) {
+    const next = removeAccountFromList(accEmail);
+    setSavedAccounts(next);
+    if (userProfile?.email.toLowerCase() === accEmail.toLowerCase()) {
+      await signOutProfile();
     }
   }
 
@@ -327,9 +446,9 @@ export function LoginModal() {
           setLoginModalOpen(false);
         }
       }}
-      className="m-auto w-[min(94vw,460px)] rounded-[24px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-0 text-[var(--text-primary)] shadow-2xl"
+      className="m-auto w-[min(94vw,470px)] rounded-[24px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-0 text-[var(--text-primary)] shadow-2xl"
     >
-      <div className="space-y-5 p-6">
+      <div className="space-y-4 p-6">
         <div className="flex items-start justify-between gap-3">
           <div>
             {step === 'google' ? (
@@ -342,25 +461,25 @@ export function LoginModal() {
                 className="mb-1 inline-flex items-center gap-1 text-xs font-semibold text-[var(--accent)] hover:underline"
               >
                 <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
-                Back to all sign-in options
+                Back to sign-in options
               </button>
             ) : (
               <p className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-[var(--accent)]">
                 <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
-                Personal Alerts &amp; Profile
+                Account &amp; Alerts Sign-In
               </p>
             )}
             <h2 id="login-modal-title" className="mt-1 text-xl font-bold text-[var(--text-primary)]">
               {step === 'google'
-                ? 'Sign in with Google ID'
+                ? 'Choose a Google Account'
                 : userProfile
-                  ? `Welcome back, ${userProfile.first_name}!`
+                  ? `Signed in as ${userProfile.first_name}`
                   : 'Sign in to Clear Air Window'}
             </h2>
             <p className="mt-1 text-xs text-[var(--text-secondary)]">
               {step === 'google'
-                ? 'Choose a saved Google ID or enter your Gmail / Google Workspace ID to sign in immediately.'
-                : 'Save your name, mobile number, and email for instant SMS & email right-time alerts.'}
+                ? 'Open your browser’s Google account chooser, pick a saved account, or remove old accounts.'
+                : 'Sign in to save preferences and receive SMS & Gmail activity alerts.'}
             </p>
           </div>
 
@@ -374,48 +493,164 @@ export function LoginModal() {
           </button>
         </div>
 
-        {step === 'google' ? (
-          <div className="space-y-4">
-            {GOOGLE_CLIENT_ID && (
-              <div className="flex flex-col items-center gap-1 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface-alt)] p-3">
-                <div ref={googleBtnRef} />
-                <span className="text-[11px] text-[var(--text-muted)]">Official Google OAuth</span>
-              </div>
-            )}
-
-            {recentGoogleAccounts.length > 0 && (
-              <div className="space-y-2">
-                <p className="text-[11px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
-                  Choose a Google Account
-                </p>
-                <div className="space-y-1.5">
-                  {recentGoogleAccounts.map((acc) => (
+        {/* Saved Accounts Switcher with Remove Account option (visible whenever accounts exist) */}
+        {savedAccounts.length > 0 && (
+          <div className="space-y-2">
+            <p className="text-[11px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
+              Saved Accounts on This Browser
+            </p>
+            <div className="space-y-1.5">
+              {savedAccounts.map((acc) => {
+                const isActive =
+                  userProfile?.email.toLowerCase() === acc.email.toLowerCase();
+                return (
+                  <div
+                    key={acc.email}
+                    className={`flex items-center justify-between gap-2 rounded-xl border px-3 py-2 transition ${
+                      isActive
+                        ? 'border-[var(--accent)] bg-[var(--accent-soft)]'
+                        : 'border-[var(--border-subtle)] bg-[var(--bg-surface-alt)] hover:border-[var(--border-strong)]'
+                    }`}
+                  >
                     <button
-                      key={acc.email}
                       type="button"
                       disabled={saving}
-                      onClick={() => void completeLogin({ ...acc, auth_provider: 'google' })}
-                      className="flex w-full items-center justify-between gap-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface-alt)] px-3.5 py-2.5 text-left transition hover:border-[var(--accent)] hover:bg-[var(--bg-surface-soft)]"
+                      onClick={() => void completeLogin(acc)}
+                      className="flex flex-1 items-center gap-3 text-left"
                     >
-                      <div className="flex items-center gap-3">
-                        <span className="inline-flex h-8 w-8 items-center justify-center rounded-full bg-[#4285F4] text-xs font-bold text-white">
-                          {acc.first_name.charAt(0).toUpperCase()}
-                        </span>
-                        <div>
-                          <p className="text-xs font-semibold text-[var(--text-primary)]">
-                            {acc.first_name} {acc.last_name}
-                          </p>
-                          <p className="text-[11px] text-[var(--text-secondary)]">{acc.email}</p>
-                        </div>
+                      <span
+                        className={`inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-xs font-bold text-white ${
+                          acc.auth_provider === 'google' ? 'bg-[#4285F4]' : 'bg-[var(--accent)]'
+                        }`}
+                      >
+                        {acc.first_name.charAt(0).toUpperCase()}
+                      </span>
+                      <div className="min-w-0">
+                        <p className="truncate text-xs font-semibold text-[var(--text-primary)]">
+                          {acc.first_name} {acc.last_name}{' '}
+                          <span className="font-normal text-[var(--text-muted)]">
+                            · {acc.auth_provider === 'google' ? 'Google' : 'Account'}
+                          </span>
+                        </p>
+                        <p className="truncate text-[11px] text-[var(--text-secondary)]">
+                          {acc.email}
+                        </p>
                       </div>
-                      <CheckCircle2 className="h-4 w-4 text-[var(--accent)]" aria-hidden="true" />
                     </button>
-                  ))}
-                </div>
-              </div>
-            )}
 
-            <form onSubmit={handleGoogleSubmit} className="space-y-3 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface-alt)] p-4">
+                    <div className="flex items-center gap-1.5">
+                      {isActive && (
+                        <CheckCircle2
+                          className="h-4 w-4 text-[var(--accent)]"
+                          aria-label="Active account"
+                        />
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => void handleRemoveAccount(acc.email)}
+                        title={`Remove ${acc.email}`}
+                        aria-label={`Remove account ${acc.email}`}
+                        className="inline-flex h-7 items-center gap-1 rounded-lg border border-[var(--high-border)] bg-[var(--high-bg)] px-2 text-[11px] font-medium text-[var(--high-text)] hover:opacity-85"
+                      >
+                        <Trash2 className="h-3 w-3" aria-hidden="true" />
+                        Remove
+                      </button>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        )}
+
+        {step === 'google' ? (
+          <div className="space-y-3.5">
+            {/* Live Google OAuth PC Browser Account Picker */}
+            <div className="space-y-2 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface-alt)] p-3.5">
+              {activeClientId ? (
+                <>
+                  <button
+                    type="button"
+                    onClick={openPcGoogleAccountPicker}
+                    className="flex h-10 w-full items-center justify-center gap-2.5 rounded-[12px] bg-[#1a73e8] px-4 text-sm font-semibold text-white shadow-sm hover:bg-[#1557b0]"
+                  >
+                    <GoogleLogoIcon />
+                    Pick Google Account from This PC
+                  </button>
+                  <div className="flex justify-center pt-1">
+                    <div ref={googleBtnRef} />
+                  </div>
+                </>
+              ) : (
+                <div className="space-y-2 text-xs text-[var(--text-secondary)]">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-semibold text-[var(--text-primary)]">
+                      Want Google’s Chrome / PC Account Picker popup?
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setShowOauthConfig((v) => !v)}
+                      className="inline-flex items-center gap-1 font-semibold text-[var(--accent)] hover:underline"
+                    >
+                      <KeyRound className="h-3.5 w-3.5" aria-hidden="true" />
+                      {showOauthConfig ? 'Hide setup' : 'Connect Client ID'}
+                    </button>
+                  </div>
+                  <p className="text-[11px] leading-relaxed text-[var(--text-muted)]">
+                    Browsers require a Google OAuth Client ID authorized for{' '}
+                    <code>http://localhost:5173</code> before opening your PC’s Google account list.
+                  </p>
+                </div>
+              )}
+
+              {(showOauthConfig || (activeClientId && showOauthConfig)) && (
+                <div className="mt-2 space-y-2 border-t border-[var(--border-subtle)] pt-2.5">
+                  <label
+                    htmlFor={oauthClientIdInputId}
+                    className="block text-[11px] font-medium text-[var(--text-secondary)]"
+                  >
+                    Google OAuth Web Client ID (or set VITE_GOOGLE_CLIENT_ID in frontend/.env.local)
+                  </label>
+                  <div className="flex gap-2">
+                    <input
+                      id={oauthClientIdInputId}
+                      type="text"
+                      value={customClientId}
+                      onChange={(e) => setCustomClientId(e.target.value)}
+                      placeholder="123456789-xxxx.apps.googleusercontent.com"
+                      className="h-8 flex-1 rounded-lg border border-[var(--border-strong)] bg-[var(--bg-surface)] px-2.5 text-xs text-[var(--text-primary)]"
+                    />
+                    <button
+                      type="button"
+                      onClick={handleSaveClientId}
+                      className="h-8 rounded-lg bg-[var(--accent)] px-3 text-xs font-semibold text-[var(--accent-ink)]"
+                    >
+                      Save ID
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              {activeClientId && !showOauthConfig && (
+                <button
+                  type="button"
+                  onClick={() => setShowOauthConfig(true)}
+                  className="block w-full text-center text-[11px] text-[var(--text-muted)] hover:underline"
+                >
+                  Change Google OAuth Client ID
+                </button>
+              )}
+            </div>
+
+            {/* Direct Google ID email entry (works offline / without OAuth Client ID too) */}
+            <form
+              onSubmit={handleGoogleSubmit}
+              className="space-y-3 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface-alt)] p-4"
+            >
+              <p className="text-xs font-semibold text-[var(--text-primary)]">
+                Or enter a Google / Gmail ID manually
+              </p>
+
               <div>
                 <label
                   htmlFor={googleEmailId}
@@ -442,51 +677,53 @@ export function LoginModal() {
                 </div>
               </div>
 
-              <div>
-                <label
-                  htmlFor={googleNameId}
-                  className="mb-1 block text-xs font-medium text-[var(--text-secondary)]"
-                >
-                  Your Name (optional — auto-detected from email if blank)
-                </label>
-                <div className="relative">
-                  <User
-                    className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-[var(--text-muted)]"
-                    aria-hidden="true"
-                  />
-                  <input
-                    id={googleNameId}
-                    type="text"
-                    autoComplete="name"
-                    value={googleDisplayName}
-                    onChange={(e) => setGoogleDisplayName(e.target.value)}
-                    placeholder="Hitesh Kumar"
-                    className="h-9 w-full rounded-[10px] border border-[var(--border-strong)] bg-[var(--bg-surface)] pl-9 pr-3 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)]"
-                  />
+              <div className="grid gap-2.5 sm:grid-cols-2">
+                <div>
+                  <label
+                    htmlFor={googleNameId}
+                    className="mb-1 block text-xs font-medium text-[var(--text-secondary)]"
+                  >
+                    Display Name (optional)
+                  </label>
+                  <div className="relative">
+                    <User
+                      className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-[var(--text-muted)]"
+                      aria-hidden="true"
+                    />
+                    <input
+                      id={googleNameId}
+                      type="text"
+                      autoComplete="name"
+                      value={googleDisplayName}
+                      onChange={(e) => setGoogleDisplayName(e.target.value)}
+                      placeholder="Hitesh Kumar"
+                      className="h-9 w-full rounded-[10px] border border-[var(--border-strong)] bg-[var(--bg-surface)] pl-9 pr-3 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)]"
+                    />
+                  </div>
                 </div>
-              </div>
 
-              <div>
-                <label
-                  htmlFor={googleMobileId}
-                  className="mb-1 block text-xs font-medium text-[var(--text-secondary)]"
-                >
-                  Mobile Number (for SMS alerts, optional)
-                </label>
-                <div className="relative">
-                  <Phone
-                    className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-[var(--text-muted)]"
-                    aria-hidden="true"
-                  />
-                  <input
-                    id={googleMobileId}
-                    type="tel"
-                    autoComplete="tel"
-                    value={googleMobile}
-                    onChange={(e) => setGoogleMobile(e.target.value)}
-                    placeholder="+91 98765 43210"
-                    className="h-9 w-full rounded-[10px] border border-[var(--border-strong)] bg-[var(--bg-surface)] pl-9 pr-3 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)]"
-                  />
+                <div>
+                  <label
+                    htmlFor={googleMobileId}
+                    className="mb-1 block text-xs font-medium text-[var(--text-secondary)]"
+                  >
+                    Mobile (SMS alerts)
+                  </label>
+                  <div className="relative">
+                    <Phone
+                      className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-[var(--text-muted)]"
+                      aria-hidden="true"
+                    />
+                    <input
+                      id={googleMobileId}
+                      type="tel"
+                      autoComplete="tel"
+                      value={googleMobile}
+                      onChange={(e) => setGoogleMobile(e.target.value)}
+                      placeholder="+91 98765 43210"
+                      className="h-9 w-full rounded-[10px] border border-[var(--border-strong)] bg-[var(--bg-surface)] pl-9 pr-3 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)]"
+                    />
+                  </div>
                 </div>
               </div>
 
@@ -499,28 +736,32 @@ export function LoginModal() {
               <button
                 type="submit"
                 disabled={saving}
-                className="flex h-10 w-full items-center justify-center gap-2 rounded-[12px] bg-[#1a73e8] px-4 text-sm font-semibold text-white shadow-sm transition hover:bg-[#1557b0] disabled:opacity-50"
+                className="flex h-10 w-full items-center justify-center gap-2 rounded-[12px] border border-[var(--border-strong)] bg-[var(--bg-surface)] px-4 text-sm font-semibold text-[var(--text-primary)] shadow-sm transition hover:bg-[var(--bg-surface-soft)] disabled:opacity-50"
               >
                 <GoogleLogoIcon />
-                {saving ? 'Signing in...' : 'Sign in with Google ID'}
+                {saving ? 'Signing in...' : 'Add & Sign in with This Google ID'}
               </button>
-
-              {!GOOGLE_CLIENT_ID && (
-                <p className="text-center text-[11px] text-[var(--text-muted)]">
-                  Local Google ID session mode (add VITE_GOOGLE_CLIENT_ID for live Google OAuth).
-                </p>
-              )}
             </form>
           </div>
         ) : (
           <>
-            {/* Prominent Google ID Trigger */}
+            {/* Prominent Google Sign-In Button (auto-launches PC picker if OAuth Client ID is set, else opens Google ID step) */}
             <div className="space-y-2 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface-alt)] p-3.5">
-              {GOOGLE_CLIENT_ID && (
-                <div className="mb-2 flex flex-col items-center">
-                  <div ref={googleBtnRef} />
-                </div>
-              )}
+              <button
+                type="button"
+                onClick={() => {
+                  if (activeClientId) {
+                    openPcGoogleAccountPicker();
+                  } else {
+                    setError(null);
+                    setStep('google');
+                  }
+                }}
+                className="flex h-10 w-full items-center justify-center gap-2.5 rounded-[12px] border border-[var(--border-strong)] bg-[var(--bg-surface)] px-4 text-sm font-semibold text-[var(--text-primary)] shadow-sm transition hover:bg-[var(--bg-surface-soft)]"
+              >
+                <GoogleLogoIcon />
+                {activeClientId ? 'Choose Google Account from This PC' : 'Continue with Google ID'}
+              </button>
 
               <button
                 type="button"
@@ -528,29 +769,24 @@ export function LoginModal() {
                   setError(null);
                   setStep('google');
                 }}
-                className="flex h-10 w-full items-center justify-center gap-2.5 rounded-[12px] border border-[var(--border-strong)] bg-[var(--bg-surface)] px-4 text-sm font-semibold text-[var(--text-primary)] shadow-sm transition hover:bg-[var(--bg-surface-soft)]"
+                className="block w-full text-center text-[11px] font-medium text-[var(--accent)] hover:underline"
               >
-                <GoogleLogoIcon />
-                Continue with Google ID
+                {activeClientId
+                  ? 'Manage saved Google IDs or connect manually'
+                  : 'Connect Google OAuth Client ID for PC account popup or add @gmail.com'}
               </button>
-
-              {recentGoogleAccounts.length > 0 && (
-                <p className="text-center text-[11px] text-[var(--text-muted)]">
-                  Saved account: {recentGoogleAccounts[0]?.email} (one-tap ready)
-                </p>
-              )}
             </div>
 
             <div className="relative flex items-center justify-center">
               <span className="h-px flex-1 bg-[var(--border-subtle)]" />
               <span className="px-3 text-[11px] font-medium uppercase tracking-wider text-[var(--text-muted)]">
-                Or fill profile details
+                Or create / update profile
               </span>
               <span className="h-px flex-1 bg-[var(--border-subtle)]" />
             </div>
 
             {/* Profile Form */}
-            <form onSubmit={handleFormSubmit} className="space-y-3.5">
+            <form onSubmit={handleFormSubmit} className="space-y-3">
               <div className="grid gap-3 sm:grid-cols-2">
                 <div>
                   <label
@@ -651,7 +887,7 @@ export function LoginModal() {
                 </p>
               )}
 
-              <div className="flex flex-wrap items-center justify-between gap-2 pt-2">
+              <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
                 {userProfile ? (
                   <button
                     type="button"
@@ -663,7 +899,9 @@ export function LoginModal() {
                     Sign Out
                   </button>
                 ) : (
-                  <span className="text-[11px] text-[var(--text-muted)]">Synced with your preferences</span>
+                  <span className="text-[11px] text-[var(--text-muted)]">
+                    Required before setting alerts
+                  </span>
                 )}
 
                 <button
@@ -671,7 +909,7 @@ export function LoginModal() {
                   disabled={saving}
                   className="inline-flex h-10 items-center justify-center gap-2 rounded-[12px] bg-[var(--accent)] px-5 text-sm font-semibold text-[var(--accent-ink)] shadow-sm hover:bg-[var(--accent-hover)] disabled:opacity-50"
                 >
-                  {saving ? 'Saving...' : userProfile ? 'Update Profile' : 'Save & Continue'}
+                  {saving ? 'Saving...' : userProfile ? 'Update Profile' : 'Save & Sign In'}
                 </button>
               </div>
             </form>

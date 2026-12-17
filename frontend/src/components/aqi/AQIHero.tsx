@@ -30,16 +30,16 @@ export function AQIHero({ data, meta }: AQIHeroProps) {
       {theme === 'festive' && (
         <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden">
           <div
-            className="festive-bokeh-orb absolute -left-8 -top-8 h-36 w-36 rounded-full bg-[#fbbf24]/15 blur-2xl"
-            style={{ animationDuration: '4.2s' }}
+            className="festive-bokeh-orb absolute -left-8 -top-8 h-40 w-40 rounded-full bg-[#ffffff]/15 blur-2xl"
+            style={{ animationDuration: '4s' }}
           />
           <div
-            className="festive-bokeh-orb absolute right-12 -top-10 h-44 w-44 rounded-full bg-[#86efac]/15 blur-2xl"
-            style={{ animationDuration: '5s', animationDelay: '0.8s' }}
+            className="festive-bokeh-orb absolute right-10 -top-8 h-44 w-44 rounded-full bg-[#22c55e]/25 blur-2xl"
+            style={{ animationDuration: '4.8s', animationDelay: '0.6s' }}
           />
           <div
-            className="festive-bokeh-orb absolute bottom-0 right-1/3 h-28 w-28 rounded-full bg-[#fb7185]/15 blur-2xl"
-            style={{ animationDuration: '4.6s', animationDelay: '1.4s' }}
+            className="festive-bokeh-orb absolute -bottom-8 left-1/3 h-36 w-36 rounded-full bg-[#ef4444]/25 blur-2xl"
+            style={{ animationDuration: '4.4s', animationDelay: '1.1s' }}
           />
         </div>
       )}

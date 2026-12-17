@@ -3,6 +3,8 @@ import {
   BellPlus,
   BellRing,
   CheckCircle2,
+  Clock,
+  Info,
   Lock,
   Mail,
   MessageSquare,
@@ -39,6 +41,15 @@ const QUICK_ACTIVITIES = [
   'Evening Party',
 ];
 
+function formatClock12Short(hhmm: string): string {
+  const [hStr, mStr = '00'] = hhmm.split(':');
+  const h = Number(hStr);
+  if (!Number.isFinite(h)) return hhmm;
+  const suffix = h >= 12 ? 'PM' : 'AM';
+  const h12 = h % 12 === 0 ? 12 : h % 12;
+  return `${h12}:${mStr} ${suffix}`;
+}
+
 function sendBrowserNotification(ev: AlertEvaluationItem) {
   if (typeof window === 'undefined' || !('Notification' in window)) return;
   if (Notification.permission !== 'granted') return;
@@ -57,15 +68,23 @@ export function AwsAlertsPanel({ location, defaultThreshold = 150 }: AwsAlertsPa
   const conditionId = useId();
   const pollutantId = useId();
   const thresholdId = useId();
+  const startTimeId = useId();
+  const endTimeId = useId();
   const emailId = useId();
   const mobileId = useId();
 
   const [alerts, setAlerts] = useState<AlertRule[]>([]);
-  const [snsConfigured, setSnsConfigured] = useState(false);
+  const [emailConfigured, setEmailConfigured] = useState(false);
+  const [smsConfigured, setSmsConfigured] = useState(false);
+  const [showSetupHelp, setShowSetupHelp] = useState(false);
+
   const [activityName, setActivityName] = useState('Morning Walk');
   const [condition, setCondition] = useState<AlertCondition>('below');
   const [pollutant, setPollutant] = useState<AlertPollutant>('us_aqi');
   const [threshold, setThreshold] = useState<number>(defaultThreshold);
+  const [useTimeSlot, setUseTimeSlot] = useState(true);
+  const [timeStart, setTimeStart] = useState('06:00');
+  const [timeEnd, setTimeEnd] = useState('09:00');
   const [destination, setDestination] = useState(userProfile?.email ?? '');
   const [mobile, setMobile] = useState(userProfile?.mobile ?? '');
   const [saving, setSaving] = useState(false);
@@ -80,7 +99,6 @@ export function AwsAlertsPanel({ location, defaultThreshold = 150 }: AwsAlertsPa
     setThreshold(defaultThreshold);
   }, [defaultThreshold]);
 
-  // Keep form fields & alert list strictly scoped to signed-in account
   useEffect(() => {
     if (!userProfile || !accountUserId) {
       setAlerts([]);
@@ -100,7 +118,8 @@ export function AwsAlertsPanel({ location, defaultThreshold = 150 }: AwsAlertsPa
       .then((res) => {
         if (!active) return;
         setAlerts(res.alerts);
-        setSnsConfigured(res.sns_configured);
+        setEmailConfigured(Boolean(res.email_configured || res.sns_configured));
+        setSmsConfigured(Boolean(res.sms_configured));
       })
       .catch(() => {
         if (active) setAlerts([]);
@@ -143,11 +162,16 @@ export function AwsAlertsPanel({ location, defaultThreshold = 150 }: AwsAlertsPa
         pollutant,
         condition,
         activity_name: activityName.trim() || 'Outdoor Activity',
+        time_window_start: useTimeSlot ? timeStart : undefined,
+        time_window_end: useTimeSlot ? timeEnd : undefined,
         threshold,
         notification_destination: destination.trim() || userProfile.email,
         mobile_destination: mobile.trim() || userProfile.mobile || undefined,
       });
       setAlerts((prev) => [res.alert, ...prev]);
+      if (res.email_configured !== undefined) setEmailConfigured(res.email_configured);
+      if (res.sms_configured !== undefined) setSmsConfigured(res.sms_configured);
+
       if (res.initial_evaluation) {
         const nextEvals = [
           res.initial_evaluation,
@@ -158,12 +182,15 @@ export function AwsAlertsPanel({ location, defaultThreshold = 150 }: AwsAlertsPa
         if (res.initial_evaluation.triggered) {
           sendBrowserNotification(res.initial_evaluation);
         }
+        setStatusMessage(
+          res.initial_evaluation.delivery_note ||
+            (res.initial_evaluation.email_published || res.initial_evaluation.sms_published
+              ? 'Alert matched and dispatched to your contact channels!'
+              : 'Time-slot alert saved to your account.')
+        );
+      } else {
+        setStatusMessage('Activity time-slot alert saved to your account.');
       }
-      setStatusMessage(
-        res.sns_mode === 'sns'
-          ? 'Activity alert saved in DynamoDB and subscribed for live Amazon SNS SMS + Email!'
-          : 'Activity alert saved to your account! Configure ALERTS_SNS_TOPIC_ARN on the backend to also send live carrier SMS + Email.'
-      );
     } catch (err) {
       setStatusMessage(err instanceof Error ? err.message : 'Failed to create alert.');
     } finally {
@@ -182,12 +209,15 @@ export function AwsAlertsPanel({ location, defaultThreshold = 150 }: AwsAlertsPa
       const res = await evaluateUserAlerts(accountUserId);
       setEvaluations(res.evaluations);
       setAlertEvaluations(res.evaluations);
+      if (res.email_configured !== undefined) setEmailConfigured(res.email_configured);
+      if (res.sms_configured !== undefined) setSmsConfigured(res.sms_configured);
       const triggered = res.evaluations.filter((ev) => ev.triggered);
       triggered.forEach(sendBrowserNotification);
+      const firstNote = triggered.find((t) => t.delivery_note)?.delivery_note;
       setStatusMessage(
         triggered.length > 0
-          ? `${triggered.length} right-time alert(s) triggered out of ${res.evaluated_count} rule(s)!`
-          : `Checked ${res.evaluated_count} rule(s) — waiting for your target window.`
+          ? firstNote || `${triggered.length} right-time alert(s) triggered out of ${res.evaluated_count} rule(s)!`
+          : `Checked ${res.evaluated_count} rule(s) — waiting for your target AQI window.`
       );
     } catch (err) {
       setStatusMessage(err instanceof Error ? err.message : 'Evaluation failed.');
@@ -219,10 +249,10 @@ export function AwsAlertsPanel({ location, defaultThreshold = 150 }: AwsAlertsPa
             </span>
             <div className="space-y-1">
               <h3 className="text-base font-semibold text-[var(--text-primary)]">
-                Sign In Required for Personal Alerts · {location.name}
+                Sign In Required for Time-Slot Alerts · {location.name}
               </h3>
               <p className="max-w-xl text-xs leading-relaxed text-[var(--text-secondary)]">
-                Sign in with your Name, Mobile Number &amp; Email or Google ID to configure SMS and Email activity alerts. Only alerts belonging to your signed-in account appear here — signing out keeps them private and hidden.
+                Sign in with your Name, Mobile Number &amp; Email or Google ID to schedule time-slot AQI alerts for Gmail and SMS on your devices. When signed out, no notifications are visible.
               </p>
             </div>
           </div>
@@ -249,14 +279,14 @@ export function AwsAlertsPanel({ location, defaultThreshold = 150 }: AwsAlertsPa
         <div>
           <div className="flex flex-wrap items-center gap-2">
             <h3 className="text-base font-semibold text-[var(--text-primary)]">
-              Activity Right-Time Alerts (SMS &amp; Email) · {location.name}
+              Time-Slot Activity Alerts (Gmail &amp; SMS) · {location.name}
             </h3>
             <span className="rounded-full bg-[var(--accent-soft)] px-2.5 py-0.5 text-[11px] font-semibold text-[var(--accent)]">
-              Account: {userProfile.first_name} ({userProfile.email})
+              {userProfile.first_name} ({userProfile.email})
             </span>
           </div>
           <p className="mt-1 text-xs text-[var(--text-secondary)]">
-            Example: Set &ldquo;US AQI drops below 150&rdquo; for your walk or kids&rsquo; play to receive an instant SMS &amp; email notification when it is the right time ({snsConfigured ? 'Amazon SNS live' : 'SNS-ready + in-app preview'}).
+            Pick any time slot (e.g. 6:00 AM – 9:00 AM) and desired AQI goal (e.g. below 150) to send SMS &amp; Gmail notifications automatically when forecast hours in that slot match.
           </p>
         </div>
 
@@ -284,6 +314,52 @@ export function AwsAlertsPanel({ location, defaultThreshold = 150 }: AwsAlertsPa
         </div>
       </div>
 
+      {/* Live Channel Diagnostics Banner */}
+      <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface-alt)] px-3.5 py-2 text-xs">
+        <div className="flex flex-wrap items-center gap-3">
+          <span className="inline-flex items-center gap-1.5">
+            <Mail className="h-3.5 w-3.5 text-[var(--accent)]" aria-hidden="true" />
+            Gmail / Email:{' '}
+            <strong className={emailConfigured ? 'text-[var(--low-text)]' : 'text-[var(--text-primary)]'}>
+              {emailConfigured ? 'Live Connected' : 'Local Preview (needs backend/.env)'}
+            </strong>
+          </span>
+          <span className="inline-flex items-center gap-1.5">
+            <MessageSquare className="h-3.5 w-3.5 text-[var(--accent)]" aria-hidden="true" />
+            SMS (Amazon SNS):{' '}
+            <strong className={smsConfigured ? 'text-[var(--low-text)]' : 'text-[var(--text-primary)]'}>
+              {smsConfigured ? 'Live Connected' : 'Local Preview (needs AWS SNS keys)'}
+            </strong>
+          </span>
+        </div>
+
+        <button
+          type="button"
+          onClick={() => setShowSetupHelp((v) => !v)}
+          className="inline-flex items-center gap-1 font-semibold text-[var(--accent)] hover:underline"
+        >
+          <Info className="h-3.5 w-3.5" aria-hidden="true" />
+          {showSetupHelp ? 'Hide Setup Guide' : 'Connect Real Gmail & SMS'}
+        </button>
+      </div>
+
+      {showSetupHelp && (
+        <div className="mt-2 space-y-1.5 rounded-xl border border-[var(--border-strong)] bg-[var(--bg-surface-alt)] p-3.5 text-xs text-[var(--text-secondary)]">
+          <p className="font-semibold text-[var(--text-primary)]">
+            How to send real emails directly to Gmail &amp; SMS to phones:
+          </p>
+          <p>
+            1. Create <code>backend/.env</code> (copy from <code>backend/.env.example</code>) and restart the backend server.
+          </p>
+          <p>
+            2. <strong>Direct Gmail delivery:</strong> Set <code>SMTP_USER=yourgmail@gmail.com</code> and <code>SMTP_PASS=your_16_char_app_password</code> (from Google Account → Security → App passwords).
+          </p>
+          <p>
+            3. <strong>SMS on phones via Amazon SNS:</strong> Set <code>AWS_ACCESS_KEY_ID</code>, <code>AWS_SECRET_ACCESS_KEY</code>, <code>AWS_REGION=ap-south-1</code>, and optionally <code>ALERTS_SNS_TOPIC_ARN</code>.
+          </p>
+        </div>
+      )}
+
       {/* Quick Activity Chips */}
       <div className="mt-4 flex flex-wrap items-center gap-1.5">
         <span className="mr-1 text-[11px] font-medium text-[var(--text-muted)]">Quick activity:</span>
@@ -303,126 +379,220 @@ export function AwsAlertsPanel({ location, defaultThreshold = 150 }: AwsAlertsPa
         ))}
       </div>
 
-      <form onSubmit={handleCreateAlert} className="mt-4 grid gap-3 sm:grid-cols-12 sm:items-end">
-        <div className="sm:col-span-3">
-          <label
-            htmlFor={activityId}
-            className="mb-1 block text-[11px] font-semibold uppercase tracking-wider text-[var(--text-secondary)]"
-          >
-            Activity
-          </label>
-          <input
-            id={activityId}
-            type="text"
-            value={activityName}
-            onChange={(e) => setActivityName(e.target.value)}
-            placeholder="Morning Walk"
-            className="h-9 w-full rounded-[10px] border border-[var(--border-strong)] bg-[var(--bg-surface-alt)] px-2.5 text-xs text-[var(--text-primary)]"
-          />
+      <form onSubmit={handleCreateAlert} className="mt-4 space-y-3.5">
+        <div className="grid gap-3 sm:grid-cols-12 sm:items-end">
+          <div className="sm:col-span-3">
+            <label
+              htmlFor={activityId}
+              className="mb-1 block text-[11px] font-semibold uppercase tracking-wider text-[var(--text-secondary)]"
+            >
+              Activity
+            </label>
+            <input
+              id={activityId}
+              type="text"
+              value={activityName}
+              onChange={(e) => setActivityName(e.target.value)}
+              placeholder="Morning Walk"
+              className="h-9 w-full rounded-[10px] border border-[var(--border-strong)] bg-[var(--bg-surface-alt)] px-2.5 text-xs text-[var(--text-primary)]"
+            />
+          </div>
+
+          <div className="sm:col-span-3">
+            <label
+              htmlFor={conditionId}
+              className="mb-1 block text-[11px] font-semibold uppercase tracking-wider text-[var(--text-secondary)]"
+            >
+              Notify Me When
+            </label>
+            <select
+              id={conditionId}
+              value={condition}
+              onChange={(e) => setCondition(e.target.value as AlertCondition)}
+              className="h-9 w-full rounded-[10px] border border-[var(--border-strong)] bg-[var(--bg-surface-alt)] px-2.5 text-xs text-[var(--text-primary)]"
+            >
+              <option value="below">Drops below (Right time!)</option>
+              <option value="above">Rises above (Caution)</option>
+            </select>
+          </div>
+
+          <div className="sm:col-span-3">
+            <label
+              htmlFor={pollutantId}
+              className="mb-1 block text-[11px] font-semibold uppercase tracking-wider text-[var(--text-secondary)]"
+            >
+              Metric
+            </label>
+            <select
+              id={pollutantId}
+              value={pollutant}
+              onChange={(e) => handlePollutantChange(e.target.value as AlertPollutant)}
+              className="h-9 w-full rounded-[10px] border border-[var(--border-strong)] bg-[var(--bg-surface-alt)] px-2.5 text-xs text-[var(--text-primary)]"
+            >
+              <option value="us_aqi">US AQI</option>
+              <option value="pm2_5">PM2.5 (µg/m³)</option>
+              <option value="pm10">PM10 (µg/m³)</option>
+            </select>
+          </div>
+
+          <div className="sm:col-span-3">
+            <label
+              htmlFor={thresholdId}
+              className="mb-1 block text-[11px] font-semibold uppercase tracking-wider text-[var(--text-secondary)]"
+            >
+              Target AQI Level
+            </label>
+            <input
+              id={thresholdId}
+              type="number"
+              min={5}
+              max={500}
+              required
+              value={threshold}
+              onChange={(e) => setThreshold(Number(e.target.value))}
+              className="h-9 w-full rounded-[10px] border border-[var(--border-strong)] bg-[var(--bg-surface-alt)] px-2.5 text-xs text-[var(--text-primary)] tabular-nums"
+            />
+          </div>
         </div>
 
-        <div className="sm:col-span-3">
-          <label
-            htmlFor={conditionId}
-            className="mb-1 block text-[11px] font-semibold uppercase tracking-wider text-[var(--text-secondary)]"
-          >
-            Notify Me When
-          </label>
-          <select
-            id={conditionId}
-            value={condition}
-            onChange={(e) => setCondition(e.target.value as AlertCondition)}
-            className="h-9 w-full rounded-[10px] border border-[var(--border-strong)] bg-[var(--bg-surface-alt)] px-2.5 text-xs text-[var(--text-primary)]"
-          >
-            <option value="below">Drops below (Right time!)</option>
-            <option value="above">Rises above (Caution)</option>
-          </select>
+        {/* Preferred Time Slot Picker */}
+        <div className="flex flex-wrap items-end gap-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface-alt)] p-3">
+          <div className="space-y-1">
+            <span className="flex items-center gap-1 text-[11px] font-semibold uppercase tracking-wider text-[var(--text-secondary)]">
+              <Clock className="h-3 w-3 text-[var(--accent)]" aria-hidden="true" />
+              Time Slot Window
+            </span>
+            <div className="flex flex-wrap gap-1.5">
+              <button
+                type="button"
+                onClick={() => setUseTimeSlot(false)}
+                className={`rounded-lg px-2.5 py-1 text-xs font-medium ${
+                  !useTimeSlot
+                    ? 'bg-[var(--accent)] text-[var(--accent-ink)]'
+                    : 'bg-[var(--bg-surface)] text-[var(--text-secondary)]'
+                }`}
+              >
+                Anytime Now
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setUseTimeSlot(true);
+                  setTimeStart('06:00');
+                  setTimeEnd('09:00');
+                }}
+                className={`rounded-lg px-2.5 py-1 text-xs font-medium ${
+                  useTimeSlot && timeStart === '06:00' && timeEnd === '09:00'
+                    ? 'bg-[var(--accent)] text-[var(--accent-ink)]'
+                    : 'bg-[var(--bg-surface)] text-[var(--text-secondary)]'
+                }`}
+              >
+                6–9 AM
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setUseTimeSlot(true);
+                  setTimeStart('16:00');
+                  setTimeEnd('19:00');
+                }}
+                className={`rounded-lg px-2.5 py-1 text-xs font-medium ${
+                  useTimeSlot && timeStart === '16:00' && timeEnd === '19:00'
+                    ? 'bg-[var(--accent)] text-[var(--accent-ink)]'
+                    : 'bg-[var(--bg-surface)] text-[var(--text-secondary)]'
+                }`}
+              >
+                4–7 PM
+              </button>
+            </div>
+          </div>
+
+          {useTimeSlot && (
+            <div className="flex flex-wrap items-end gap-2.5">
+              <div>
+                <label
+                  htmlFor={startTimeId}
+                  className="mb-1 block text-[11px] font-medium text-[var(--text-secondary)]"
+                >
+                  From Time
+                </label>
+                <input
+                  id={startTimeId}
+                  type="time"
+                  required={useTimeSlot}
+                  value={timeStart}
+                  onChange={(e) => setTimeStart(e.target.value)}
+                  className="h-8 rounded-lg border border-[var(--border-strong)] bg-[var(--bg-surface)] px-2 text-xs text-[var(--text-primary)]"
+                />
+              </div>
+              <div>
+                <label
+                  htmlFor={endTimeId}
+                  className="mb-1 block text-[11px] font-medium text-[var(--text-secondary)]"
+                >
+                  To Time
+                </label>
+                <input
+                  id={endTimeId}
+                  type="time"
+                  required={useTimeSlot}
+                  value={timeEnd}
+                  onChange={(e) => setTimeEnd(e.target.value)}
+                  className="h-8 rounded-lg border border-[var(--border-strong)] bg-[var(--bg-surface)] px-2 text-xs text-[var(--text-primary)]"
+                />
+              </div>
+            </div>
+          )}
         </div>
 
-        <div className="sm:col-span-3">
-          <label
-            htmlFor={pollutantId}
-            className="mb-1 block text-[11px] font-semibold uppercase tracking-wider text-[var(--text-secondary)]"
-          >
-            Metric
-          </label>
-          <select
-            id={pollutantId}
-            value={pollutant}
-            onChange={(e) => handlePollutantChange(e.target.value as AlertPollutant)}
-            className="h-9 w-full rounded-[10px] border border-[var(--border-strong)] bg-[var(--bg-surface-alt)] px-2.5 text-xs text-[var(--text-primary)]"
-          >
-            <option value="us_aqi">US AQI</option>
-            <option value="pm2_5">PM2.5 (µg/m³)</option>
-            <option value="pm10">PM10 (µg/m³)</option>
-          </select>
-        </div>
+        <div className="grid gap-3 sm:grid-cols-12 sm:items-end">
+          <div className="sm:col-span-4">
+            <label
+              htmlFor={mobileId}
+              className="mb-1 block text-[11px] font-semibold uppercase tracking-wider text-[var(--text-secondary)]"
+            >
+              SMS Mobile Number (Any Device)
+            </label>
+            <input
+              id={mobileId}
+              type="tel"
+              autoComplete="tel"
+              value={mobile}
+              onChange={(e) => setMobile(e.target.value)}
+              placeholder="+91 98765 43210"
+              className="h-9 w-full rounded-[10px] border border-[var(--border-strong)] bg-[var(--bg-surface-alt)] px-2.5 text-xs text-[var(--text-primary)] placeholder:text-[var(--text-muted)]"
+            />
+          </div>
 
-        <div className="sm:col-span-3">
-          <label
-            htmlFor={thresholdId}
-            className="mb-1 block text-[11px] font-semibold uppercase tracking-wider text-[var(--text-secondary)]"
-          >
-            Target Value
-          </label>
-          <input
-            id={thresholdId}
-            type="number"
-            min={5}
-            max={500}
-            required
-            value={threshold}
-            onChange={(e) => setThreshold(Number(e.target.value))}
-            className="h-9 w-full rounded-[10px] border border-[var(--border-strong)] bg-[var(--bg-surface-alt)] px-2.5 text-xs text-[var(--text-primary)] tabular-nums"
-          />
-        </div>
+          <div className="sm:col-span-5">
+            <label
+              htmlFor={emailId}
+              className="mb-1 block text-[11px] font-semibold uppercase tracking-wider text-[var(--text-secondary)]"
+            >
+              Gmail / Email Address
+            </label>
+            <input
+              id={emailId}
+              type="email"
+              required
+              autoComplete="email"
+              value={destination}
+              onChange={(e) => setDestination(e.target.value)}
+              placeholder="you@gmail.com"
+              className="h-9 w-full rounded-[10px] border border-[var(--border-strong)] bg-[var(--bg-surface-alt)] px-2.5 text-xs text-[var(--text-primary)] placeholder:text-[var(--text-muted)]"
+            />
+          </div>
 
-        <div className="sm:col-span-4">
-          <label
-            htmlFor={mobileId}
-            className="mb-1 block text-[11px] font-semibold uppercase tracking-wider text-[var(--text-secondary)]"
-          >
-            SMS Mobile Number
-          </label>
-          <input
-            id={mobileId}
-            type="tel"
-            autoComplete="tel"
-            value={mobile}
-            onChange={(e) => setMobile(e.target.value)}
-            placeholder="+91 98765 43210"
-            className="h-9 w-full rounded-[10px] border border-[var(--border-strong)] bg-[var(--bg-surface-alt)] px-2.5 text-xs text-[var(--text-primary)] placeholder:text-[var(--text-muted)]"
-          />
-        </div>
-
-        <div className="sm:col-span-5">
-          <label
-            htmlFor={emailId}
-            className="mb-1 block text-[11px] font-semibold uppercase tracking-wider text-[var(--text-secondary)]"
-          >
-            Email Address
-          </label>
-          <input
-            id={emailId}
-            type="email"
-            required
-            autoComplete="email"
-            value={destination}
-            onChange={(e) => setDestination(e.target.value)}
-            placeholder="you@example.com"
-            className="h-9 w-full rounded-[10px] border border-[var(--border-strong)] bg-[var(--bg-surface-alt)] px-2.5 text-xs text-[var(--text-primary)] placeholder:text-[var(--text-muted)]"
-          />
-        </div>
-
-        <div className="sm:col-span-3">
-          <button
-            type="submit"
-            disabled={saving}
-            className="inline-flex h-9 w-full items-center justify-center gap-1.5 rounded-[10px] bg-[var(--accent)] px-3 text-xs font-semibold text-[var(--accent-ink)] hover:bg-[var(--accent-hover)] disabled:opacity-50"
-          >
-            <BellPlus className="h-3.5 w-3.5" aria-hidden="true" />
-            {saving ? 'Saving...' : 'Save & Notify Me'}
-          </button>
+          <div className="sm:col-span-3">
+            <button
+              type="submit"
+              disabled={saving}
+              className="inline-flex h-9 w-full items-center justify-center gap-1.5 rounded-[10px] bg-[var(--accent)] px-3 text-xs font-semibold text-[var(--accent-ink)] hover:bg-[var(--accent-hover)] disabled:opacity-50"
+            >
+              <BellPlus className="h-3.5 w-3.5" aria-hidden="true" />
+              {saving ? 'Saving...' : 'Save Slot Alert'}
+            </button>
+          </div>
         </div>
       </form>
 
@@ -461,14 +631,17 @@ export function AwsAlertsPanel({ location, defaultThreshold = 150 }: AwsAlertsPa
                     <div className="flex items-center gap-2 text-[11px] text-[var(--text-secondary)]">
                       <span className="inline-flex items-center gap-1">
                         <MessageSquare className="h-3 w-3" aria-hidden="true" />
-                        SMS {ev.sms_published ? 'sent' : 'ready'}
+                        SMS {ev.sms_published ? 'sent' : 'preview'}
                       </span>
                       <span className="inline-flex items-center gap-1">
                         <Mail className="h-3 w-3" aria-hidden="true" />
-                        Email {ev.email_published ? 'sent' : 'ready'}
+                        Gmail {ev.email_published ? 'sent' : 'preview'}
                       </span>
                     </div>
                   </div>
+                  {ev.delivery_note && (
+                    <p className="mt-1 text-[11px] text-[var(--text-muted)]">{ev.delivery_note}</p>
+                  )}
                   {ev.preview_text && (
                     <p className="mt-2 whitespace-pre-line text-xs text-[var(--text-secondary)]">
                       {ev.preview_text}
@@ -485,6 +658,10 @@ export function AwsAlertsPanel({ location, defaultThreshold = 150 }: AwsAlertsPa
           {alerts.map((rule) => {
             const evalItem = evaluations.find((ev) => ev.alert_id === rule.alert_id);
             const op = (rule.condition ?? 'above') === 'below' ? '<' : '>';
+            const slotStr =
+              rule.time_window_start && rule.time_window_end
+                ? `${formatClock12Short(rule.time_window_start)} – ${formatClock12Short(rule.time_window_end)}`
+                : 'Anytime';
             return (
               <li
                 key={rule.alert_id}
@@ -497,7 +674,7 @@ export function AwsAlertsPanel({ location, defaultThreshold = 150 }: AwsAlertsPa
                     </span>{' '}
                     <span className="text-[var(--text-secondary)]">
                       · {rule.pollutant === 'us_aqi' ? 'US AQI' : rule.pollutant.toUpperCase()} {op}{' '}
-                      {rule.threshold}
+                      {rule.threshold} · Slot: {slotStr}
                     </span>
                     {evalItem && (
                       <span
@@ -515,7 +692,7 @@ export function AwsAlertsPanel({ location, defaultThreshold = 150 }: AwsAlertsPa
                     )}
                   </div>
                   <div className="text-[11px] text-[var(--text-muted)]">
-                    Email: {rule.notification_destination}
+                    Gmail/Email: {rule.notification_destination}
                     {rule.mobile_destination ? ` · SMS: ${rule.mobile_destination}` : ''}
                   </div>
                 </div>

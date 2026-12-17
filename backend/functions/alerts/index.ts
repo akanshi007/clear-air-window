@@ -1,6 +1,11 @@
 import { randomUUID } from 'node:crypto';
 import type { APIGatewayProxyEvent, APIGatewayProxyResult } from 'aws-lambda';
-import { subscribeDestinationToSns } from '../../shared/aws/snsAlerts.js';
+import {
+  getAlertsTopicArn,
+  hasAwsSmsConfig,
+  hasSmtpEmailConfig,
+  subscribeDestinationToSns,
+} from '../../shared/aws/snsAlerts.js';
 import { evaluateAlertRules } from '../../shared/services/airQualityService.js';
 import { getAlertsStore } from '../../shared/store/alertsStore.js';
 import type { AlertPollutant, AlertRule } from '../../shared/types/domain.js';
@@ -27,7 +32,9 @@ export async function handler(event: APIGatewayProxyEvent): Promise<APIGatewayPr
         {
           alerts,
           storage_mode: store.mode,
-          sns_configured: Boolean(process.env.ALERTS_SNS_TOPIC_ARN?.trim()),
+          sns_configured: Boolean(getAlertsTopicArn()),
+          email_configured: hasSmtpEmailConfig() || Boolean(getAlertsTopicArn()),
+          sms_configured: hasAwsSmsConfig(),
         },
         {
           source: store.mode === 'dynamodb' ? 'Amazon DynamoDB (Alerts)' : 'In-Memory Alerts Store',
@@ -48,7 +55,9 @@ export async function handler(event: APIGatewayProxyEvent): Promise<APIGatewayPr
           evaluated_count: evaluations.length,
           triggered_count: evaluations.filter((e) => e.triggered).length,
           evaluations,
-          sns_configured: Boolean(process.env.ALERTS_SNS_TOPIC_ARN?.trim()),
+          sns_configured: Boolean(getAlertsTopicArn()),
+          email_configured: hasSmtpEmailConfig() || Boolean(getAlertsTopicArn()),
+          sms_configured: hasAwsSmsConfig(),
         },
         {
           source: process.env.ALERTS_SNS_TOPIC_ARN?.trim()
@@ -104,6 +113,22 @@ export async function handler(event: APIGatewayProxyEvent): Promise<APIGatewayPr
           ? body.activity_name.trim().slice(0, 60)
           : undefined;
 
+      const CLOCK_RE = /^([01]\d|2[0-3]):([0-5]\d)$/;
+      const rawStart = typeof body.time_window_start === 'string' ? body.time_window_start.trim() : '';
+      const rawEnd = typeof body.time_window_end === 'string' ? body.time_window_end.trim() : '';
+      let timeWindowStart: string | undefined;
+      let timeWindowEnd: string | undefined;
+      if (rawStart || rawEnd) {
+        if (!CLOCK_RE.test(rawStart) || !CLOCK_RE.test(rawEnd)) {
+          throw new ValidationError(
+            'INVALID_TIME_WINDOW',
+            'Both time_window_start and time_window_end must use 24-hour HH:MM format (e.g. 06:00 and 09:00).'
+          );
+        }
+        timeWindowStart = rawStart;
+        timeWindowEnd = rawEnd;
+      }
+
       const snsOutcome =
         destination !== 'in-app' || mobileDestination
           ? await subscribeDestinationToSns(
@@ -121,6 +146,8 @@ export async function handler(event: APIGatewayProxyEvent): Promise<APIGatewayPr
         pollutant,
         condition,
         activity_name: activityName,
+        time_window_start: timeWindowStart,
+        time_window_end: timeWindowEnd,
         threshold: Math.round(threshold),
         enabled: body.enabled === undefined ? true : Boolean(body.enabled),
         notification_destination: destination,
@@ -140,6 +167,8 @@ export async function handler(event: APIGatewayProxyEvent): Promise<APIGatewayPr
           sns_mode: snsOutcome.mode,
           initial_evaluation: evaluation[0] ?? null,
           storage_mode: store.mode,
+          email_configured: hasSmtpEmailConfig() || Boolean(getAlertsTopicArn()),
+          sms_configured: hasAwsSmsConfig(),
         },
         {
           source:

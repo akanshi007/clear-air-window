@@ -244,15 +244,29 @@ export async function fetchAlerts(userId: string): Promise<{
   alerts: AlertRule[];
   storage_mode: string;
   sns_configured: boolean;
+  email_configured?: boolean;
+  sms_configured?: boolean;
 }> {
   try {
-    const res = await requestApi<{ alerts: AlertRule[]; storage_mode: string; sns_configured: boolean }>(
+    const res = await requestApi<{
+      alerts: AlertRule[];
+      storage_mode: string;
+      sns_configured: boolean;
+      email_configured?: boolean;
+      sms_configured?: boolean;
+    }>(
       `/api/alerts?user_id=${encodeURIComponent(userId)}`
     );
     return res.data;
   } catch (err) {
     if (shouldUseStaticFallback(err)) {
-      return { alerts: fallbackListAlerts(userId), storage_mode: 'localStorage', sns_configured: false };
+      return {
+        alerts: fallbackListAlerts(userId),
+        storage_mode: 'localStorage',
+        sns_configured: false,
+        email_configured: false,
+        sms_configured: false,
+      };
     }
     throw err;
   }
@@ -266,10 +280,19 @@ export async function createAlertRule(payload: {
   pollutant: AlertPollutant;
   condition?: AlertCondition;
   activity_name?: string;
+  time_window_start?: string;
+  time_window_end?: string;
   threshold: number;
   notification_destination: string;
   mobile_destination?: string;
-}): Promise<{ alert: AlertRule; sns_mode: string; initial_evaluation: AlertEvaluationItem | null; storage_mode: string }> {
+}): Promise<{
+  alert: AlertRule;
+  sns_mode: string;
+  initial_evaluation: AlertEvaluationItem | null;
+  storage_mode: string;
+  email_configured?: boolean;
+  sms_configured?: boolean;
+}> {
   const userId = payload.user_id;
   try {
     const res = await requestApi<{
@@ -277,6 +300,8 @@ export async function createAlertRule(payload: {
       sns_mode: string;
       initial_evaluation: AlertEvaluationItem | null;
       storage_mode: string;
+      email_configured?: boolean;
+      sms_configured?: boolean;
     }>('/api/alerts', 'POST', { ...payload, user_id: userId });
     return res.data;
   } catch (err) {
@@ -288,6 +313,8 @@ export async function createAlertRule(payload: {
         sns_mode: 'local',
         initial_evaluation: evals.find((e) => e.alert_id === alert.alert_id) ?? null,
         storage_mode: 'localStorage',
+        email_configured: false,
+        sms_configured: false,
       };
     }
     throw err;
@@ -299,6 +326,8 @@ export async function evaluateUserAlerts(userId: string): Promise<{
   triggered_count: number;
   evaluations: AlertEvaluationItem[];
   sns_configured: boolean;
+  email_configured?: boolean;
+  sms_configured?: boolean;
 }> {
   try {
     const res = await requestApi<{
@@ -306,6 +335,8 @@ export async function evaluateUserAlerts(userId: string): Promise<{
       triggered_count: number;
       evaluations: AlertEvaluationItem[];
       sns_configured: boolean;
+      email_configured?: boolean;
+      sms_configured?: boolean;
     }>(`/api/alerts/evaluate?user_id=${encodeURIComponent(userId)}`, 'POST');
     return res.data;
   } catch (err) {
@@ -316,6 +347,8 @@ export async function evaluateUserAlerts(userId: string): Promise<{
         triggered_count: evaluations.filter((e) => e.triggered).length,
         evaluations,
         sns_configured: false,
+        email_configured: false,
+        sms_configured: false,
       };
     }
     throw err;

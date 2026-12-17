@@ -187,6 +187,33 @@ export async function getHistoricalTrends(
   };
 }
 
+function isClockInSlot(hhmm: string, start: string, end: string): boolean {
+  if (start <= end) {
+    return hhmm >= start && hhmm <= end;
+  }
+  return hhmm >= start || hhmm <= end;
+}
+
+function formatClock24To12(hhmm: string): string {
+  const [hStr, mStr = '00'] = hhmm.split(':');
+  const h = Number(hStr);
+  if (!Number.isFinite(h)) return hhmm;
+  const suffix = h >= 12 ? 'PM' : 'AM';
+  const h12 = h % 12 === 0 ? 12 : h % 12;
+  return `${h12}:${mStr} ${suffix}`;
+}
+
+function readHourlyMetric(
+  point: HourlyForecastPoint,
+  pollutant: AlertRule['pollutant']
+): number | null {
+  return pollutant === 'pm2_5'
+    ? point.pm2_5
+    : pollutant === 'pm10'
+      ? point.pm10
+      : point.us_aqi;
+}
+
 export async function evaluateAlertRules(rules: AlertRule[]): Promise<AlertEvaluationItem[]> {
   const store = getAlertsStore();
   const results: AlertEvaluationItem[] = [];
@@ -196,28 +223,82 @@ export async function evaluateAlertRules(rules: AlertRule[]): Promise<AlertEvalu
     await recordMetric('AlertsEvaluated');
 
     const { bundle } = await getAirQualityBundle(rule.lat, rule.lon);
-    const currentValue =
+    const condition = rule.condition ?? 'above';
+    const hasSlot = Boolean(rule.time_window_start && rule.time_window_end);
+
+    let currentValue: number | null =
       rule.pollutant === 'pm2_5'
         ? bundle.current.pm2_5
         : rule.pollutant === 'pm10'
           ? bundle.current.pm10
           : bundle.current.us_aqi;
 
-    const condition = rule.condition ?? 'above';
-    const triggered =
-      currentValue !== null &&
-      Number.isFinite(currentValue) &&
-      (condition === 'below' ? currentValue < rule.threshold : currentValue > rule.threshold);
+    let triggered = false;
+    let matchedSlotHours: string[] | undefined;
+    let matchedSlotNote: string | undefined;
+
+    if (hasSlot && rule.time_window_start && rule.time_window_end) {
+      const currentHourIso = getCurrentLocalHourIso(bundle.utc_offset_seconds);
+      const upcoming24 = bundle.hourly.filter((h) => h.time >= currentHourIso).slice(0, 24);
+      const slotPoints = upcoming24.filter((pt) =>
+        isClockInSlot(pt.time.slice(11, 16), rule.time_window_start!, rule.time_window_end!)
+      );
+
+      const matchingPoints = slotPoints.filter((pt) => {
+        const val = readHourlyMetric(pt, rule.pollutant);
+        return (
+          val !== null &&
+          Number.isFinite(val) &&
+          (condition === 'below' ? val < rule.threshold : val > rule.threshold)
+        );
+      });
+
+      const slotLabel = `${formatClock24To12(rule.time_window_start)} – ${formatClock24To12(rule.time_window_end)}`;
+
+      if (matchingPoints.length > 0) {
+        const matchingVals = matchingPoints
+          .map((p) => readHourlyMetric(p, rule.pollutant))
+          .filter((v): v is number => v !== null && Number.isFinite(v));
+        currentValue =
+          condition === 'below' ? Math.min(...matchingVals) : Math.max(...matchingVals);
+        triggered = true;
+        matchedSlotHours = matchingPoints.map((p) => p.time);
+        const bestMatchPt =
+          matchingPoints.find((p) => readHourlyMetric(p, rule.pollutant) === currentValue) ??
+          matchingPoints[0];
+        matchedSlotNote = `Best hour inside your ${slotLabel} slot: ${formatClock24To12(bestMatchPt.time.slice(11, 16))} (${matchingPoints.length} matching hour(s)).`;
+      } else {
+        const slotVals = slotPoints
+          .map((p) => readHourlyMetric(p, rule.pollutant))
+          .filter((v): v is number => v !== null && Number.isFinite(v));
+        if (slotVals.length > 0) {
+          currentValue =
+            condition === 'below' ? Math.min(...slotVals) : Math.max(...slotVals);
+        }
+        triggered = false;
+      }
+    } else {
+      triggered =
+        currentValue !== null &&
+        Number.isFinite(currentValue) &&
+        (condition === 'below' ? currentValue < rule.threshold : currentValue > rule.threshold);
+    }
 
     let emailPublished = false;
     let smsPublished = false;
+    let emailProvider: 'gmail-smtp' | 'amazon-sns' | 'local' = 'local';
+    let smsProvider: 'amazon-sns' | 'local' = 'local';
+    let deliveryNote: string | undefined;
     let previewText: string | undefined;
 
     if (triggered && currentValue !== null) {
       await recordMetric('AlertsTriggered');
-      const outcome = await publishAlertToSns(rule, currentValue);
+      const outcome = await publishAlertToSns(rule, currentValue, matchedSlotNote);
       emailPublished = outcome.emailPublished;
       smsPublished = outcome.smsPublished;
+      emailProvider = outcome.emailProvider;
+      smsProvider = outcome.smsProvider;
+      deliveryNote = outcome.deliveryNote;
       previewText = outcome.previewText;
       await store.put({
         ...rule,
@@ -228,19 +309,26 @@ export async function evaluateAlertRules(rules: AlertRule[]): Promise<AlertEvalu
     const metricName =
       rule.pollutant === 'pm2_5' ? 'PM2.5' : rule.pollutant === 'pm10' ? 'PM10' : 'US AQI';
     const activity = rule.activity_name?.trim() || 'your activity';
+    const slotText =
+      rule.time_window_start && rule.time_window_end
+        ? ` (${formatClock24To12(rule.time_window_start)} – ${formatClock24To12(rule.time_window_end)})`
+        : '';
 
     const message = triggered
       ? condition === 'below'
-        ? `Right time for ${activity}! ${metricName} in ${rule.location_name} is ${currentValue?.toFixed(1)} (below your ${rule.threshold} goal).`
-        : `Caution for ${activity}: ${metricName} in ${rule.location_name} is ${currentValue?.toFixed(1)} (above ${rule.threshold}).`
+        ? `Right time for ${activity}${slotText}! ${metricName} in ${rule.location_name} is ${currentValue?.toFixed(1)} (below your ${rule.threshold} goal).`
+        : `Caution for ${activity}${slotText}: ${metricName} in ${rule.location_name} is ${currentValue?.toFixed(1)} (above ${rule.threshold}).`
       : condition === 'below'
-        ? `Waiting: ${metricName} in ${rule.location_name} is ${currentValue !== null ? currentValue.toFixed(1) : 'N/A'} (goal: below ${rule.threshold} for ${activity}).`
-        : `${metricName} in ${rule.location_name} (${currentValue !== null ? currentValue.toFixed(1) : 'N/A'}) is safely within ${rule.threshold}.`;
+        ? `Waiting${slotText}: ${metricName} in ${rule.location_name} is ${currentValue !== null ? currentValue.toFixed(1) : 'N/A'} (goal: below ${rule.threshold} for ${activity}).`
+        : `${metricName} in ${rule.location_name}${slotText} (${currentValue !== null ? currentValue.toFixed(1) : 'N/A'}) is safely within ${rule.threshold}.`;
 
     results.push({
       alert_id: rule.alert_id,
       location_name: rule.location_name,
       activity_name: rule.activity_name,
+      time_window_start: rule.time_window_start,
+      time_window_end: rule.time_window_end,
+      matched_slot_hours: matchedSlotHours,
       pollutant: rule.pollutant,
       condition,
       threshold: rule.threshold,
@@ -249,6 +337,9 @@ export async function evaluateAlertRules(rules: AlertRule[]): Promise<AlertEvalu
       sns_published: emailPublished || smsPublished,
       email_published: emailPublished,
       sms_published: smsPublished,
+      email_provider: emailProvider,
+      sms_provider: smsProvider,
+      delivery_note: deliveryNote,
       message,
       preview_text: previewText,
     });

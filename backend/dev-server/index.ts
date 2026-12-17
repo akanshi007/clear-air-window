@@ -13,6 +13,8 @@ import { handler as getRecommendations } from '../functions/get-recommendations/
 import { handler as preferencesHandler } from '../functions/preferences/index.js';
 import { handler as searchLocations } from '../functions/search-locations/index.js';
 import { getCacheStore } from '../shared/cache/cacheStore.js';
+import { evaluateAlertRules } from '../shared/services/airQualityService.js';
+import { getAlertsStore } from '../shared/store/alertsStore.js';
 
 const app = express();
 const port = Number(process.env.PORT || 3001);
@@ -88,3 +90,26 @@ app.listen(port, () => {
   console.log(`Clear Air Window local dev server listening on http://localhost:${port}`);
   console.log(`Cache mode: ${getCacheStore().mode}`);
 });
+
+// Background monitor: evaluates enabled account alert rules every 5 minutes (1-hour repeat cooldown)
+const ALERT_POLL_MS = 5 * 60 * 1000;
+const ALERT_COOLDOWN_MS = 60 * 60 * 1000;
+setInterval(() => {
+  void getAlertsStore()
+    .listAllEnabled()
+    .then((rules) => {
+      const now = Date.now();
+      const due = rules.filter((r) => {
+        if (!r.last_triggered_at) return true;
+        const last = new Date(r.last_triggered_at).getTime();
+        return !Number.isFinite(last) || now - last >= ALERT_COOLDOWN_MS;
+      });
+      if (due.length > 0) {
+        return evaluateAlertRules(due);
+      }
+      return undefined;
+    })
+    .catch(() => {
+      // ignore transient background polling errors
+    });
+}, ALERT_POLL_MS).unref();
