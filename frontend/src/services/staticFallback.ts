@@ -29,6 +29,18 @@ const FALLBACK_CITIES: LocationPoint[] = [
   { name: 'Bengaluru', admin1: 'Karnataka', country: 'India', lat: 12.9716, lon: 77.5946, timezone: 'Asia/Kolkata' },
   { name: 'Chennai', admin1: 'Tamil Nadu', country: 'India', lat: 13.0827, lon: 80.2707, timezone: 'Asia/Kolkata' },
   { name: 'Hyderabad', admin1: 'Telangana', country: 'India', lat: 17.385, lon: 78.4867, timezone: 'Asia/Kolkata' },
+  { name: 'Mirzapur', admin1: 'Uttar Pradesh', country: 'India', lat: 25.1449, lon: 82.5653, timezone: 'Asia/Kolkata' },
+  { name: 'Gorakhpur', admin1: 'Uttar Pradesh', country: 'India', lat: 26.7606, lon: 83.3732, timezone: 'Asia/Kolkata' },
+  { name: 'Lucknow', admin1: 'Uttar Pradesh', country: 'India', lat: 26.8467, lon: 80.9462, timezone: 'Asia/Kolkata' },
+  { name: 'Varanasi', admin1: 'Uttar Pradesh', country: 'India', lat: 25.3176, lon: 82.9739, timezone: 'Asia/Kolkata' },
+  { name: 'Prayagraj', admin1: 'Uttar Pradesh', country: 'India', lat: 25.4358, lon: 81.8463, timezone: 'Asia/Kolkata' },
+  { name: 'Kanpur', admin1: 'Uttar Pradesh', country: 'India', lat: 26.4499, lon: 80.3319, timezone: 'Asia/Kolkata' },
+  { name: 'Patna', admin1: 'Bihar', country: 'India', lat: 25.5941, lon: 85.1376, timezone: 'Asia/Kolkata' },
+  { name: 'Jaipur', admin1: 'Rajasthan', country: 'India', lat: 26.9124, lon: 75.7873, timezone: 'Asia/Kolkata' },
+  { name: 'Pune', admin1: 'Maharashtra', country: 'India', lat: 18.5204, lon: 73.8567, timezone: 'Asia/Kolkata' },
+  { name: 'Ahmedabad', admin1: 'Gujarat', country: 'India', lat: 23.0225, lon: 72.5714, timezone: 'Asia/Kolkata' },
+  { name: 'Bhopal', admin1: 'Madhya Pradesh', country: 'India', lat: 23.2599, lon: 77.4126, timezone: 'Asia/Kolkata' },
+  { name: 'Indore', admin1: 'Madhya Pradesh', country: 'India', lat: 22.7196, lon: 75.8577, timezone: 'Asia/Kolkata' },
 ];
 
 function num(v: unknown): number | null {
@@ -305,18 +317,51 @@ export async function fallbackHistory(lat: number, lon: number, name: string, da
   };
 }
 
+function cleanFallbackPlaceName(raw: string): string {
+  const ascii = raw.normalize('NFKD').replace(/[\u0300-\u036f]/g, '').trim();
+  if (!ascii) return raw.trim();
+  return ascii
+    .split(/\s+/)
+    .map((w) => (w ? w.charAt(0).toUpperCase() + w.slice(1) : w))
+    .join(' ');
+}
+
 export async function fallbackSearchCities(query: string): Promise<LocationPoint[]> {
-  const res = await fetch(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(query)}&count=10&language=en&format=json&countryCode=IN`);
-  if (!res.ok) return FALLBACK_CITIES.filter((c) => c.name.toLowerCase().includes(query.toLowerCase()));
-  const json = await res.json();
-  return (json.results || []).map((r: Record<string, unknown>) => ({
-    name: String(r.name),
-    country: String(r.country || 'India'),
-    admin1: r.admin1 ? String(r.admin1) : undefined,
-    lat: Number(r.latitude),
-    lon: Number(r.longitude),
-    timezone: r.timezone ? String(r.timezone) : undefined,
-  }));
+  const cleanQ = query.split(',')[0].trim();
+  const local = FALLBACK_CITIES.filter((c) => c.name.toLowerCase().includes(cleanQ.toLowerCase()));
+  try {
+    const res = await fetch(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(cleanQ)}&count=15&language=en&format=json`);
+    if (res.ok) {
+      const json = await res.json();
+      const mapped = (json.results || []).map((r: Record<string, unknown>) => ({
+        name: cleanFallbackPlaceName(String(r.name)),
+        country: String(r.country || 'India'),
+        admin1: r.admin1 ? cleanFallbackPlaceName(String(r.admin1)) : undefined,
+        lat: Number(r.latitude),
+        lon: Number(r.longitude),
+        timezone: r.timezone ? String(r.timezone) : undefined,
+      }));
+      if (mapped.length > 0 || local.length > 0) {
+        return [...local, ...mapped].slice(0, 10);
+      }
+    }
+    const nomRes = await fetch(`https://nominatim.openstreetmap.org/search?q=${encodeURIComponent(cleanQ)}&format=jsonv2&addressdetails=1&limit=6`);
+    if (nomRes.ok) {
+      const nomJson = (await nomRes.json()) as Array<Record<string, unknown>>;
+      return nomJson.map((item) => ({
+        name: cleanFallbackPlaceName(String(item.name || String(item.display_name || cleanQ).split(',')[0])),
+        country: String((item.address as Record<string, unknown> | undefined)?.country || 'India'),
+        admin1: (item.address as Record<string, unknown> | undefined)?.state
+          ? cleanFallbackPlaceName(String((item.address as Record<string, unknown>).state))
+          : undefined,
+        lat: Number(item.lat),
+        lon: Number(item.lon),
+      }));
+    }
+  } catch {
+    // ignore offline errors
+  }
+  return local;
 }
 
 export function fallbackIndiaHierarchy(): IndiaHierarchyResponse {
@@ -561,21 +606,37 @@ function extractFallbackMentionedCity(
   currentName: string,
   history?: Array<{ role: 'user' | 'assistant'; text: string }>
 ): string | null {
+  const toTitle = (s: string) =>
+    s
+      .trim()
+      .split(/\s+/)
+      .map((w) => (w ? w.charAt(0).toUpperCase() + w.slice(1) : w))
+      .join(' ');
   const found: string[] = [];
   for (const [hi, en] of Object.entries(FALLBACK_HINDI_CITIES)) {
     if (question.includes(hi)) found.push(en);
   }
   const regexes = [
     /\b(?:of|in|at|for|near|around|about|visiting|visit)\s+([A-Za-z][A-Za-z\s.'-]{1,32}?)(?=\s+(?:today|tonight|tomorrow|right now|now|for|with|and|or|vs|is|are|can|please)\b|[?!.,]|$)/gi,
-    /^\s*(?:tell me\s+|check\s+|show me\s+|how is\s+)?([A-Za-z][A-Za-z.'-]{1,22})\s+(?:forecast|weather|aqi|air quality|pollution)\b/gi,
+    /\b([A-Za-z][A-Za-z.'-]{1,22})\s+(?:forecast|weather|aqi|air quality|pollution)\b/gi,
   ];
   for (const rx of regexes) {
     for (const m of question.matchAll(rx)) {
       const cleaned = (m[1] || '').trim().replace(/^(?:the|a|an)\s+/i, '').trim();
       const lower = cleaned.toLowerCase();
       if (cleaned.length >= 2 && !FALLBACK_STOPWORDS.has(lower) && !lower.split(/\s+/).every((w) => FALLBACK_STOPWORDS.has(w))) {
-        found.push(cleaned);
+        found.push(toTitle(cleaned));
       }
+    }
+  }
+  if (found.length === 0) {
+    const residual = question
+      .replace(/[?!.,।]/g, ' ')
+      .split(/\s+/)
+      .map((w) => w.trim())
+      .filter((w) => /^[A-Za-z][A-Za-z'-]{1,24}$/.test(w) && !FALLBACK_STOPWORDS.has(w.toLowerCase()) && !['what', 'is', 'are', 'tell', 'me', 'check', 'show', 'find', 'give', 'get', 'about', 'how', 'the', 'of', 'in', 'for', 'at', 'on', 'to', 'from', 'with', 'and', 'or', 'vs', 'by', 'can', 'should', 'would'].includes(w.toLowerCase()));
+    if (residual.length >= 1 && residual.length <= 2) {
+      found.push(toTitle(residual.join(' ')));
     }
   }
   const cur = currentName.trim().toLowerCase();

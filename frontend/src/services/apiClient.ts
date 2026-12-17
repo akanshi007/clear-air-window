@@ -158,7 +158,7 @@ export async function fetchRecommendations(lat: number, lon: number, name: strin
   }
 }
 
-export async function searchCities(query: string, stateName?: string, countryCode = 'IN'): Promise<LocationPoint[]> {
+export async function searchCities(query: string, stateName?: string, countryCode = 'ALL'): Promise<LocationPoint[]> {
   const params = new URLSearchParams({ q: query, country: countryCode });
   if (stateName) params.set('state', stateName);
   try {

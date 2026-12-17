@@ -46,7 +46,7 @@ export function CityDashboardPage() {
 
     let active = true;
     setResolvingCity(true);
-    searchCities(cleanName, undefined, 'IN')
+    searchCities(cleanName, undefined, 'ALL')
       .then((results) => {
         if (active && results[0]) {
           setSelectedLocation(results[0]);

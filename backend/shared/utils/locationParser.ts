@@ -55,11 +55,23 @@ const STOPWORDS = new Set([
   'english', 'hindi', 'hinglish', 'language', 'voice', 'text',
   'hour', 'hours', 'hr', 'hrs', 'minute', 'minutes', 'time', 'slot', 'best', 'clean', 'cleanest', 'good', 'bad',
   'safe', 'unsafe', 'healthy', 'unhealthy', 'here', 'there', 'anywhere', 'somewhere', 'area', 'city', 'place',
-  'Location', 'me', 'you', 'us', 'it', 'them', 'what', 'which', 'when', 'where', 'how', 'why', 'please', 'right',
+  'location', 'me', 'you', 'us', 'it', 'them', 'what', 'whats', "what's", 'which', 'when', 'where', 'how', 'why',
+  'please', 'right', 'tell', 'show', 'check', 'find', 'give', 'get', 'about', 'can', 'i', 'we', 'should', 'would',
+  'could', 'is', 'are', 'will', 'was', 'do', 'does', 'hi', 'hello', 'hey', 'like', 'level', 'levels', 'send',
+  'in', 'of', 'on', 'at', 'for', 'by', 'near', 'around', 'during', 'before', 'after', 'into', 'so', 'very', 'more', 'less',
+  'vs', 'versus', 'than', 'and', 'or', 'from', 'to', 'with', 'between',
   'अभी', 'आज', 'कल', 'सुबह', 'दोपहर', 'शाम', 'रात', 'बाहर', 'घर', 'अंदर', 'हवा', 'प्रदूषण', 'मौसम', 'तापमान',
   'बारिश', 'सर्दियों', 'सर्दी', 'गर्मी', 'बच्चों', 'बच्चे', 'बुजुर्गों', 'बुजुर्ग', 'परिवार', 'लोगों', 'पार्टी',
   'टहलने', 'सैर', 'खेलने', 'स्कूल', 'पार्क', 'छत', 'सड़क', 'हिंदी', 'अंग्रेजी', 'यहाँ', 'वहाँ', 'पूर्वानुमान',
 ]);
+
+function toTitleCaseCity(name: string): string {
+  return name
+    .trim()
+    .split(/\s+/)
+    .map((w) => (w ? w.charAt(0).toUpperCase() + w.slice(1) : w))
+    .join(' ');
+}
 
 function normalizeLocationToken(raw: string): string {
   return raw
@@ -83,7 +95,6 @@ function isValidCandidate(candidate: string): boolean {
   const tokens = lower.split(/\s+/).filter(Boolean);
   if (tokens.length === 0 || tokens.length > 3) return false;
   if (tokens.every((t) => STOPWORDS.has(t))) return false;
-  // Reject 2-3 word phrases that start or end with stopwords unless it's a known prefix like New Delhi / New York / Los / San
   const allowFirst = new Set(['new', 'los', 'san', 'las', 'fort', 'port', 'saint', 'st', 'mount', 'navi', 'greater']);
   if (tokens.length > 1 && STOPWORDS.has(tokens[0]) && !allowFirst.has(tokens[0])) return false;
   if (tokens.length > 1 && STOPWORDS.has(tokens[tokens.length - 1])) return false;
@@ -108,45 +119,60 @@ function collectCandidatesFromText(question: string): string[] {
     if (cleaned && HINDI_CITY_MAP[cleaned]) {
       candidates.push(HINDI_CITY_MAP[cleaned]);
     } else if (isValidCandidate(cleaned)) {
-      candidates.push(cleaned);
+      candidates.push(toTitleCaseCity(cleaned));
     }
   }
 
-  // 3. Roman Hinglish postpositions: "Delhi mein hawa", "Mumbai ka weather"
+  // 3. Roman Hinglish postpositions: "Delhi mein hawa", "mirzapur ka aqi"
   const hinglishRegex =
     /\b([A-Za-z][A-Za-z\s.'-]{1,28}?)\s+(?:mein|me|ka|ki|ke)\s+(?:hawa|aqi|pm2\.?5|weather|mausam|forecast|barish|pradushan|pradooshan|kaisi|kaisa|kitna|kitni|haal)\b/gi;
   for (const match of question.matchAll(hinglishRegex)) {
     const cleaned = normalizeLocationToken(match[1] || '');
-    if (isValidCandidate(cleaned)) candidates.push(cleaned);
+    if (isValidCandidate(cleaned)) candidates.push(toTitleCaseCity(cleaned));
   }
 
-  // 4. English preposition patterns: "forecast of Delhi", "AQI in Mumbai", "weather for Tokyo"
+  // 4. English preposition patterns: "forecast of mirzapur", "AQI in Mumbai", "weather for Tokyo"
   const enPrepRegex =
     /\b(?:of|in|at|for|near|around|about|visiting|visit)\s+([A-Za-z][A-Za-z\s.'-]{1,34}?)(?=\s+(?:today|tonight|tomorrow|right now|now|for|with|and|or|during|before|after|vs|versus|is|are|was|will|can|look|looks|please)\b|[?!.,]|$)/gi;
   for (const match of question.matchAll(enPrepRegex)) {
     const cleaned = normalizeLocationToken(match[1] || '');
-    if (isValidCandidate(cleaned)) candidates.push(cleaned);
+    if (isValidCandidate(cleaned)) candidates.push(toTitleCaseCity(cleaned));
   }
 
-  // 5. Prefix city before metric: "Delhi forecast", "Bergama AQI", "New York weather"
+  // 5. Prefix city before metric: "mirzapur forecast", "what is mirzapur aqi", "New York weather"
   const prefixRegex =
-    /^\s*(?:tell me\s+|check\s+|show me\s+|how is\s+)?([A-Za-z][A-Za-z.'-]{1,20}(?:\s+[A-Za-z.'-]{1,18})?)\s+(?:forecast|weather|aqi|air quality|air|pollution|pm2\.?5|temperature)\b/gi;
+    /\b([A-Za-z][A-Za-z.'-]{1,20}(?:\s+[A-Za-z.'-]{1,18})?)\s+(?:forecast|weather|aqi|air quality|air|pollution|pm2\.?5|temperature)\b/gi;
   for (const match of question.matchAll(prefixRegex)) {
     const cleaned = normalizeLocationToken(match[1] || '');
-    if (isValidCandidate(cleaned)) candidates.push(cleaned);
+    if (isValidCandidate(cleaned)) candidates.push(toTitleCaseCity(cleaned));
   }
 
-  // 6. Capitalized standalone place fallback (e.g., "How is Tokyo?" or just "Delhi")
-  const capQuestion = question.replace(/^(?:What|When|Where|Which|How|Why|Is|Are|Can|Could|Should|Will|Would|Tell|Check|Show|Hi|Hello|Hey)\b\s*/i, '');
+  // 6. Capitalized standalone place fallback (e.g., "How is Tokyo?" or "Mirzapur")
+  const capQuestion = question.replace(/^(?:What|When|Where|Which|How|Why|Is|Are|Can|Could|Should|Will|Would|Tell|Check|Show|Find|Hi|Hello|Hey)\b\s*/i, '');
   const singleOrDoubleCap = capQuestion.match(/\b([A-Z][a-z]{2,18}(?:\s+[A-Z][a-z]{2,18})?)\b/g);
   if (singleOrDoubleCap) {
     for (const token of singleOrDoubleCap) {
       const cleaned = normalizeLocationToken(token);
-      if (isValidCandidate(cleaned)) candidates.push(cleaned);
+      if (isValidCandidate(cleaned)) candidates.push(toTitleCaseCity(cleaned));
     }
   }
 
-  // Deduplicate preserving priority order
+  // 7. Lowercase fallback after removing all stopwords (e.g. "mirzapur" or "tell me pragadva")
+  if (candidates.length === 0) {
+    const residualWords = question
+      .replace(/[?!.,।]/g, ' ')
+      .split(/\s+/)
+      .map((w) => w.trim())
+      .filter((w) => /^[A-Za-z][A-Za-z'-]{1,24}$/.test(w) && !STOPWORDS.has(w.toLowerCase()));
+    if (residualWords.length >= 1 && residualWords.length <= 2) {
+      const joined = normalizeLocationToken(residualWords.join(' '));
+      if (isValidCandidate(joined)) {
+        candidates.push(toTitleCaseCity(joined));
+      }
+    }
+  }
+
+  // Deduplicate preserving priority order in Title Case
   const seen = new Set<string>();
   return candidates.filter((c) => {
     const k = c.toLowerCase();

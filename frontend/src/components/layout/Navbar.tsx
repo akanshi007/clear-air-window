@@ -25,9 +25,7 @@ export function Navbar() {
     visibleAlertEvaluations,
   } = useAppContext();
   const [mobileOpen, setMobileOpen] = useState(false);
-  const triggeredCount = userProfile
-    ? visibleAlertEvaluations.filter((e) => e.triggered).length
-    : 0;
+  const triggeredCount = visibleAlertEvaluations.filter((e) => e.triggered).length;
 
   const trimClass = theme === 'festive' ? 'festive-header-trim' : '';
 

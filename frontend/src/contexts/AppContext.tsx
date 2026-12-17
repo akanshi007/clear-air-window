@@ -143,12 +143,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
   }, [accountUserId]);
 
   const refreshAlerts = useCallback(async () => {
-    if (!accountUserId) {
-      setAlertEvaluations([]);
-      return [];
-    }
+    const activeId = accountUserId ?? 'guest-user';
     try {
-      const res = await evaluateUserAlerts(accountUserId);
+      const res = await evaluateUserAlerts(activeId);
       setAlertEvaluations(res.evaluations);
       return res.evaluations;
     } catch {
@@ -157,11 +154,6 @@ export function AppProvider({ children }: { children: ReactNode }) {
   }, [accountUserId]);
 
   useEffect(() => {
-    if (!accountUserId) {
-      setAlertEvaluations([]);
-      setDismissedAlertIds([]);
-      return;
-    }
     if (!loading && airQuality) {
       void refreshAlerts();
     }
@@ -210,22 +202,14 @@ export function AppProvider({ children }: { children: ReactNode }) {
     setDismissedAlertIds((prev) => (prev.includes(alertId) ? prev : [...prev, alertId]));
   }, []);
 
-  const handleSetAlertEvaluations = useCallback(
-    (items: AlertEvaluationItem[]) => {
-      if (!accountUserId) {
-        setAlertEvaluations([]);
-        return;
-      }
-      setAlertEvaluations(items);
-      setDismissedAlertIds([]);
-    },
-    [accountUserId]
-  );
+  const handleSetAlertEvaluations = useCallback((items: AlertEvaluationItem[]) => {
+    setAlertEvaluations(items);
+    setDismissedAlertIds([]);
+  }, []);
 
   const visibleAlertEvaluations = useMemo(() => {
-    if (!userProfile || !accountUserId) return [];
     return alertEvaluations.filter((item) => !dismissedAlertIds.includes(item.alert_id));
-  }, [userProfile, accountUserId, alertEvaluations, dismissedAlertIds]);
+  }, [alertEvaluations, dismissedAlertIds]);
 
   return (
     <AppContext.Provider

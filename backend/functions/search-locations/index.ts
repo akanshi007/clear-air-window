@@ -50,14 +50,14 @@ export async function handler(event: APIGatewayProxyEvent): Promise<APIGatewayPr
 
     const results = await searchLocations({
       query: q,
-      countryCode: query.country || 'IN',
+      countryCode: query.country || 'ALL',
       stateName: query.state,
     });
 
     return okResponse(
       { results },
       {
-        source: 'Open-Meteo Geocoding API (India-scoped)',
+        source: 'Open-Meteo & OSM Geocoding (India + Global)',
         data_type: 'geocoding',
         fetched_at: fetchedAt,
         cache_hit: false,

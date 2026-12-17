@@ -35,7 +35,7 @@ export function LocationHeader() {
       setSearching(true);
       setSearchError(null);
       try {
-        const items = await searchCities(trimmed, undefined, 'IN');
+        const items = await searchCities(trimmed, undefined, 'ALL');
         setResults(items);
       } catch (err) {
         setSearchError(err instanceof Error ? err.message : 'Could not search cities');
@@ -43,10 +43,37 @@ export function LocationHeader() {
       } finally {
         setSearching(false);
       }
-    }, 260);
+    }, 240);
 
     return () => clearTimeout(timer);
   }, [query]);
+
+  async function handleSearchSubmit(e?: React.FormEvent) {
+    if (e) e.preventDefault();
+    const trimmed = query.trim();
+    if (trimmed.length < 2) return;
+    if (results.length > 0 && results[0]) {
+      setSelectedLocation(results[0]);
+      setQuery('');
+      setResults([]);
+      return;
+    }
+    setSearching(true);
+    try {
+      const items = await searchCities(trimmed, undefined, 'ALL');
+      if (items[0]) {
+        setSelectedLocation(items[0]);
+        setQuery('');
+        setResults([]);
+      } else {
+        setResults([]);
+      }
+    } catch (err) {
+      setSearchError(err instanceof Error ? err.message : 'Could not search cities');
+    } finally {
+      setSearching(false);
+    }
+  }
 
   function handleDetectLocation() {
     if (!('geolocation' in navigator)) {
@@ -122,9 +149,9 @@ export function LocationHeader() {
         </div>
 
         <div className="flex flex-col gap-2 sm:flex-row sm:items-center lg:w-[480px]">
-          <div className="relative flex-1">
+          <form onSubmit={(e) => void handleSearchSubmit(e)} className="relative flex-1">
             <label htmlFor={searchId} className="sr-only">
-              Search city, town, or area
+              Search any city, town, or area
             </label>
             <Search
               className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--text-muted)]"
@@ -135,7 +162,7 @@ export function LocationHeader() {
               type="search"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="Search city or town (e.g. Gorakhpur, Delhi)..."
+              placeholder="Search any city (e.g. Mirzapur, Delhi, Lucknow)..."
               className="h-11 w-full rounded-[12px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] pl-10 pr-9 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--accent)] focus:outline-none"
             />
             {query && (
@@ -162,7 +189,7 @@ export function LocationHeader() {
                 )}
                 {!searching && !searchError && results.length === 0 && query.trim().length >= 2 && (
                   <div className="px-4 py-3 text-xs text-[var(--text-secondary)]">
-                    No places found matching &ldquo;{query}&rdquo;.
+                    No places found matching &ldquo;{query.trim().replace(/\b\w/g, (c) => c.toUpperCase())}&rdquo;.
                   </div>
                 )}
                 {results.map((item) => (
@@ -178,8 +205,10 @@ export function LocationHeader() {
                   >
                     <div>
                       <span className="font-medium text-[var(--text-primary)]">{item.name}</span>
-                      {item.admin1 && (
-                        <span className="ml-2 text-xs text-[var(--text-secondary)]">{item.admin1}</span>
+                      {(item.admin1 || item.country) && (
+                        <span className="ml-2 text-xs text-[var(--text-secondary)]">
+                          {[item.admin1, item.country].filter(Boolean).join(', ')}
+                        </span>
                       )}
                     </div>
                     <span className="tabular-nums text-xs text-[var(--text-muted)]">
@@ -189,7 +218,7 @@ export function LocationHeader() {
                 ))}
               </div>
             )}
-          </div>
+          </form>
 
           <button
             type="button"

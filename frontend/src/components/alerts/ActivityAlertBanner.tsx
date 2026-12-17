@@ -1,7 +1,6 @@
 import { AnimatePresence, motion } from 'framer-motion';
-import { BellRing, Clock, Sparkles, X } from 'lucide-react';
+import { BellRing, Sparkles, X } from 'lucide-react';
 import { Link } from 'react-router-dom';
-import { useAppContext } from '../../contexts/AppContext';
 import type { AlertEvaluationItem } from '../../types/api';
 
 interface ActivityAlertBannerProps {
@@ -9,19 +8,7 @@ interface ActivityAlertBannerProps {
   onDismiss: (alertId: string) => void;
 }
 
-function fmt12(hhmm: string): string {
-  const [hStr, mStr = '00'] = hhmm.split(':');
-  const h = Number(hStr);
-  if (!Number.isFinite(h)) return hhmm;
-  const suffix = h >= 12 ? 'PM' : 'AM';
-  const h12 = h % 12 === 0 ? 12 : h % 12;
-  return `${h12}:${mStr} ${suffix}`;
-}
-
 export function ActivityAlertBanner({ evaluations, onDismiss }: ActivityAlertBannerProps) {
-  const { userProfile, accountUserId } = useAppContext();
-  if (!userProfile || !accountUserId) return null;
-
   const triggeredList = evaluations.filter((ev) => ev.triggered);
   if (triggeredList.length === 0) return null;
 
@@ -30,37 +17,27 @@ export function ActivityAlertBanner({ evaluations, onDismiss }: ActivityAlertBan
       <AnimatePresence>
         {triggeredList.map((ev) => {
           const isRightTime = ev.condition === 'below';
-          const metric =
-            ev.pollutant === 'pm2_5' ? 'PM2.5' : ev.pollutant === 'pm10' ? 'PM10' : 'US AQI';
-          const activity = ev.activity_name?.trim() || 'your outdoor activity';
-          const slotLabel =
-            ev.time_window_start && ev.time_window_end
-              ? `${fmt12(ev.time_window_start)} – ${fmt12(ev.time_window_end)}`
-              : null;
+          const activity = ev.activity_name?.trim() || 'your activity';
 
           return (
             <motion.div
               key={ev.alert_id}
-              initial={{ opacity: 0, y: -10, scale: 0.98 }}
-              animate={{ opacity: 1, y: 0, scale: 1 }}
-              exit={{ opacity: 0, y: -8, scale: 0.97 }}
-              transition={{ duration: 0.28, ease: 'easeOut' }}
+              initial={{ opacity: 0, y: -8 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -6 }}
+              transition={{ duration: 0.25, ease: 'easeOut' }}
               role="status"
-              className={`relative overflow-hidden rounded-[22px] border p-5 shadow-md ${
+              className={`rounded-[20px] border p-4 shadow-sm ${
                 isRightTime
                   ? 'border-[var(--low-border)] bg-[var(--mint-gradient)]'
                   : 'border-[var(--high-border)] bg-[var(--high-bg)]'
               }`}
             >
-              <div className="flex flex-wrap items-start justify-between gap-4">
-                <div className="flex items-start gap-3.5">
-                  <motion.span
-                    animate={isRightTime ? { scale: [1, 1.08, 1] } : undefined}
-                    transition={{ duration: 2.2, repeat: Infinity, ease: 'easeInOut' }}
-                    className={`mt-0.5 inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl shadow-sm ${
-                      isRightTime
-                        ? 'bg-[#16A34A] text-white'
-                        : 'bg-[#DC2626] text-white'
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="flex items-center gap-3">
+                  <span
+                    className={`inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${
+                      isRightTime ? 'bg-[#16A34A] text-white' : 'bg-[#DC2626] text-white'
                     }`}
                   >
                     {isRightTime ? (
@@ -68,53 +45,28 @@ export function ActivityAlertBanner({ evaluations, onDismiss }: ActivityAlertBan
                     ) : (
                       <BellRing className="h-5 w-5" aria-hidden="true" />
                     )}
-                  </motion.span>
+                  </span>
 
-                  <div className="space-y-1.5">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span
-                        className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-wider ${
-                          isRightTime
-                            ? 'bg-[#16A34A] text-white'
-                            : 'bg-[#DC2626] text-white'
-                        }`}
-                      >
-                        {isRightTime ? 'Right Time Alert' : 'Air Quality Alert'}
-                      </span>
-                      <span className="text-xs font-medium text-[var(--text-secondary)]">
-                        {ev.location_name}
-                      </span>
-                      {slotLabel && (
-                        <span className="inline-flex items-center gap-1 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 py-0.5 text-[11px] font-semibold text-[var(--text-primary)]">
-                          <Clock className="h-3 w-3 text-[var(--accent)]" aria-hidden="true" />
-                          {slotLabel}
-                        </span>
-                      )}
-                      <span className="text-xs font-medium text-[var(--text-muted)]">
-                        · Target: {metric} {ev.condition === 'below' ? '<' : '>'} {ev.threshold}
-                      </span>
-                    </div>
-
+                  <div>
                     <h3
-                      className={`text-lg font-bold tracking-tight ${
+                      className={`text-base font-bold ${
                         isRightTime ? 'text-[var(--low-text)]' : 'text-[var(--high-text)]'
                       }`}
                     >
                       {isRightTime
-                        ? `This is the right time for ${activity}!`
-                        : `Hold on for ${activity} — air crossed your limit`}
+                        ? `Right time for ${activity} in ${ev.location_name}!`
+                        : `Air Alert in ${ev.location_name} (${activity})`}
                     </h3>
-
-                    <p className="text-sm text-[var(--text-primary)]">{ev.message}</p>
+                    <p className="text-xs text-[var(--text-primary)]">{ev.message}</p>
                   </div>
                 </div>
 
                 <div className="flex items-center gap-2">
                   <Link
                     to="/settings"
-                    className="inline-flex h-8 items-center rounded-[10px] border border-[var(--border-strong)] bg-[var(--bg-surface)] px-3 text-xs font-semibold text-[var(--text-primary)] hover:bg-[var(--bg-surface-alt)]"
+                    className="inline-flex h-8 items-center rounded-[10px] border border-[var(--border-strong)] bg-[var(--bg-surface)] px-3 text-xs font-semibold text-[var(--text-primary)]"
                   >
-                    Manage Alerts
+                    Manage
                   </Link>
                   <button
                     type="button"

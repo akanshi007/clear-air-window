@@ -5,6 +5,7 @@ import { handler as healthHandler } from '../functions/get-health/index.js';
 import { handler as preferencesHandler } from '../functions/preferences/index.js';
 import { handler as alertsHandler } from '../functions/alerts/index.js';
 import { askPollutionAssistant } from '../shared/aws/bedrockAssistant.js';
+import { cleanPlaceName } from '../shared/clients/geocoding.js';
 import { getCacheStore } from '../shared/cache/cacheStore.js';
 import { evaluateAlertRules } from '../shared/services/airQualityService.js';
 import { extractMentionedLocation } from '../shared/utils/locationParser.js';
@@ -331,6 +332,11 @@ test('alerts handler validates deletions and rejects invalid threshold', async (
     ),
     'Tokyo'
   );
+  assert.equal(extractMentionedLocation('mirzapur', [], 'Kolkata'), 'Mirzapur');
+  assert.equal(extractMentionedLocation('what is mirzapur aqi', [], 'Kolkata'), 'Mirzapur');
+  assert.equal(extractMentionedLocation('pragadva', [], 'Kolkata'), 'Pragadva');
+  assert.equal(cleanPlaceName('Mirzāpur'), 'Mirzapur');
+  assert.equal(cleanPlaceName('Mainpuri district'), 'Mainpuri District');
 });
 
 test('grounded pollution assistant answers strictly from live context', async () => {
