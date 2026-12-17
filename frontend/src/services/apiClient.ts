@@ -240,7 +240,7 @@ export async function savePreferences(
   }
 }
 
-export async function fetchAlerts(userId = 'default-user'): Promise<{
+export async function fetchAlerts(userId: string): Promise<{
   alerts: AlertRule[];
   storage_mode: string;
   sns_configured: boolean;
@@ -252,14 +252,14 @@ export async function fetchAlerts(userId = 'default-user'): Promise<{
     return res.data;
   } catch (err) {
     if (shouldUseStaticFallback(err)) {
-      return { alerts: fallbackListAlerts(), storage_mode: 'localStorage', sns_configured: false };
+      return { alerts: fallbackListAlerts(userId), storage_mode: 'localStorage', sns_configured: false };
     }
     throw err;
   }
 }
 
 export async function createAlertRule(payload: {
-  user_id?: string;
+  user_id: string;
   location_name: string;
   lat: number;
   lon: number;
@@ -270,7 +270,7 @@ export async function createAlertRule(payload: {
   notification_destination: string;
   mobile_destination?: string;
 }): Promise<{ alert: AlertRule; sns_mode: string; initial_evaluation: AlertEvaluationItem | null; storage_mode: string }> {
-  const userId = payload.user_id || 'default-user';
+  const userId = payload.user_id;
   try {
     const res = await requestApi<{
       alert: AlertRule;
@@ -282,7 +282,7 @@ export async function createAlertRule(payload: {
   } catch (err) {
     if (shouldUseStaticFallback(err)) {
       const alert = fallbackSaveAlert({ ...payload, user_id: userId });
-      const evals = await fallbackEvaluateAlerts();
+      const evals = await fallbackEvaluateAlerts(userId);
       return {
         alert,
         sns_mode: 'local',
@@ -294,7 +294,7 @@ export async function createAlertRule(payload: {
   }
 }
 
-export async function evaluateUserAlerts(userId = 'default-user'): Promise<{
+export async function evaluateUserAlerts(userId: string): Promise<{
   evaluated_count: number;
   triggered_count: number;
   evaluations: AlertEvaluationItem[];
@@ -310,7 +310,7 @@ export async function evaluateUserAlerts(userId = 'default-user'): Promise<{
     return res.data;
   } catch (err) {
     if (shouldUseStaticFallback(err)) {
-      const evaluations = await fallbackEvaluateAlerts();
+      const evaluations = await fallbackEvaluateAlerts(userId);
       return {
         evaluated_count: evaluations.length,
         triggered_count: evaluations.filter((e) => e.triggered).length,
@@ -322,7 +322,7 @@ export async function evaluateUserAlerts(userId = 'default-user'): Promise<{
   }
 }
 
-export async function deleteAlertRule(alertId: string, userId = 'default-user'): Promise<void> {
+export async function deleteAlertRule(alertId: string, userId: string): Promise<void> {
   try {
     await requestApi<{ deleted: boolean }>(
       `/api/alerts?user_id=${encodeURIComponent(userId)}&alert_id=${encodeURIComponent(alertId)}`,
@@ -330,7 +330,7 @@ export async function deleteAlertRule(alertId: string, userId = 'default-user'):
     );
   } catch (err) {
     if (shouldUseStaticFallback(err)) {
-      fallbackDeleteAlert(alertId);
+      fallbackDeleteAlert(alertId, userId);
       return;
     }
     throw err;

@@ -25,36 +25,16 @@ export function Navbar() {
     visibleAlertEvaluations,
   } = useAppContext();
   const [mobileOpen, setMobileOpen] = useState(false);
-  const triggeredCount = visibleAlertEvaluations.filter((e) => e.triggered).length;
+  const triggeredCount = userProfile
+    ? visibleAlertEvaluations.filter((e) => e.triggered).length
+    : 0;
 
   const trimClass = theme === 'festive' ? 'festive-header-trim' : '';
 
   return (
     <header
-      className={`sticky top-0 z-30 border-b border-[var(--border-subtle)] bg-[var(--bg-surface)]/95 backdrop-blur-md ${trimClass}`}
+      className={`sticky top-0 z-30 border-b border-[var(--border-subtle)] bg-[var(--bg-surface)]/92 backdrop-blur-md ${trimClass}`}
     >
-      {theme === 'festive' && (
-        <div
-          aria-hidden="true"
-          className="flex items-center justify-around overflow-hidden bg-gradient-to-r from-[#14532d] via-[#7f1d1d] to-[#14532d] px-3 py-1"
-        >
-          {Array.from({ length: 18 }).map((_, i) => {
-            const colors = ['#ef4444', '#22c55e', '#facc15', '#38bdf8'];
-            const c = colors[i % colors.length];
-            return (
-              <span
-                key={i}
-                className="festive-bulb inline-block h-2 w-2 rounded-full"
-                style={{
-                  backgroundColor: c,
-                  boxShadow: `0 0 8px ${c}`,
-                  animationDelay: `${(i % 4) * 0.35}s`,
-                }}
-              />
-            );
-          })}
-        </div>
-      )}
       <div className="mx-auto flex max-w-[1280px] items-center justify-between gap-4 px-4 py-3 sm:px-6 lg:px-8">
         {/* Left: Logo + App Name */}
         <div className="flex items-center gap-2.5">
@@ -69,8 +49,9 @@ export function Navbar() {
           </NavLink>
 
           {theme === 'festive' && (
-            <span className="hidden rounded-full bg-gradient-to-r from-[#dc2626] via-[#15803d] to-[#b91c1c] px-3 py-1 text-[11px] font-bold text-white shadow-sm sm:inline-block">
-              🎄 Merry Christmas · Winter ❄️
+            <span className="hidden items-center gap-1.5 rounded-full border border-[#86efac]/70 bg-[#ecfdf5]/90 px-2.5 py-0.5 text-[11px] font-semibold text-[#166534] shadow-sm sm:inline-flex">
+              <span aria-hidden="true">❄</span>
+              Winter · Christmas
             </span>
           )}
         </div>

@@ -1,6 +1,7 @@
 import { AnimatePresence, motion } from 'framer-motion';
 import { BellRing, Mail, MessageSquare, Sparkles, X } from 'lucide-react';
 import { Link } from 'react-router-dom';
+import { useAppContext } from '../../contexts/AppContext';
 import type { AlertEvaluationItem } from '../../types/api';
 
 interface ActivityAlertBannerProps {
@@ -9,6 +10,9 @@ interface ActivityAlertBannerProps {
 }
 
 export function ActivityAlertBanner({ evaluations, onDismiss }: ActivityAlertBannerProps) {
+  const { userProfile, accountUserId } = useAppContext();
+  if (!userProfile || !accountUserId) return null;
+
   const triggeredList = evaluations.filter((ev) => ev.triggered);
   if (triggeredList.length === 0) return null;
 

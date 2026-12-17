@@ -24,6 +24,7 @@ import type {
   SavedLocation,
   UserProfile,
 } from '../types/api';
+import { deriveAccountUserId } from '../utils/accountId';
 import type { AppTheme } from '../utils/aqiLabels';
 
 const PROFILE_STORAGE_KEY = 'clear_air_window_profile_v1';
@@ -47,6 +48,7 @@ interface AppContextValue {
   saveLocation: (loc: LocationPoint, tag?: SavedLocation['tag']) => void;
   removeLocation: (id: string) => void;
   userProfile: UserProfile | null;
+  accountUserId: string | null;
   loginModalOpen: boolean;
   setLoginModalOpen: (open: boolean) => void;
   saveUserProfile: (profile: UserProfile) => Promise<void>;
@@ -92,6 +94,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
     }
   });
 
+  const accountUserId = useMemo(() => deriveAccountUserId(userProfile), [userProfile]);
+
   const [loginModalOpen, setLoginModalOpen] = useState(false);
   const [alertEvaluations, setAlertEvaluations] = useState<AlertEvaluationItem[]>([]);
   const [dismissedAlertIds, setDismissedAlertIds] = useState<string[]>([]);
@@ -114,10 +118,11 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const { airQuality, forecast, recommendations, meta, loading, error, refresh } =
     useAirQualityData(selectedLocation, duration);
 
-  // Sync user profile from backend /api/preferences if present
+  // Sync account preferences ONLY when signed in
   useEffect(() => {
+    if (!accountUserId) return;
     let active = true;
-    void fetchPreferences('default-user')
+    void fetchPreferences(accountUserId)
       .then((res) => {
         if (!active) return;
         if (res.preferences.profile) {
@@ -130,81 +135,97 @@ export function AppProvider({ children }: { children: ReactNode }) {
         }
       })
       .catch(() => {
-        // ignore startup sync error
+        // ignore offline startup sync errors
       });
     return () => {
       active = false;
     };
-  }, []);
+  }, [accountUserId]);
 
   const refreshAlerts = useCallback(async () => {
+    if (!accountUserId) {
+      setAlertEvaluations([]);
+      return [];
+    }
     try {
-      const res = await evaluateUserAlerts('default-user');
+      const res = await evaluateUserAlerts(accountUserId);
       setAlertEvaluations(res.evaluations);
       return res.evaluations;
     } catch {
       return [];
     }
-  }, []);
+  }, [accountUserId]);
 
   useEffect(() => {
+    if (!accountUserId) {
+      setAlertEvaluations([]);
+      setDismissedAlertIds([]);
+      return;
+    }
     if (!loading && airQuality) {
       void refreshAlerts();
     }
-  }, [loading, airQuality, refreshAlerts]);
+  }, [accountUserId, loading, airQuality, refreshAlerts]);
 
   const saveUserProfile = useCallback(
     async (profile: UserProfile) => {
+      const nextId = deriveAccountUserId(profile);
       setUserProfile(profile);
+      setDismissedAlertIds([]);
       try {
         localStorage.setItem(PROFILE_STORAGE_KEY, JSON.stringify(profile));
       } catch {
         // ignore
       }
+      if (!nextId) return;
       await savePreferences({
-        user_id: 'default-user',
+        user_id: nextId,
         profile,
         preferred_location: selectedLocation,
         activity_duration: duration,
         saved_locations: savedLocations,
       });
+      try {
+        const res = await evaluateUserAlerts(nextId);
+        setAlertEvaluations(res.evaluations);
+      } catch {
+        setAlertEvaluations([]);
+      }
     },
     [selectedLocation, duration, savedLocations]
   );
 
   const signOutProfile = useCallback(async () => {
     setUserProfile(null);
+    setAlertEvaluations([]);
+    setDismissedAlertIds([]);
     try {
       localStorage.removeItem(PROFILE_STORAGE_KEY);
     } catch {
       // ignore
     }
-    try {
-      await savePreferences({
-        user_id: 'default-user',
-        profile: null,
-        preferred_location: selectedLocation,
-        activity_duration: duration,
-        saved_locations: savedLocations,
-      });
-    } catch {
-      // ignore offline
-    }
-  }, [selectedLocation, duration, savedLocations]);
+  }, []);
 
   const dismissAlertEvaluation = useCallback((alertId: string) => {
     setDismissedAlertIds((prev) => (prev.includes(alertId) ? prev : [...prev, alertId]));
   }, []);
 
-  const handleSetAlertEvaluations = useCallback((items: AlertEvaluationItem[]) => {
-    setAlertEvaluations(items);
-    setDismissedAlertIds([]);
-  }, []);
-
-  const visibleAlertEvaluations = useMemo(
-    () => alertEvaluations.filter((item) => !dismissedAlertIds.includes(item.alert_id)),
-    [alertEvaluations, dismissedAlertIds]
+  const handleSetAlertEvaluations = useCallback(
+    (items: AlertEvaluationItem[]) => {
+      if (!accountUserId) {
+        setAlertEvaluations([]);
+        return;
+      }
+      setAlertEvaluations(items);
+      setDismissedAlertIds([]);
+    },
+    [accountUserId]
   );
+
+  const visibleAlertEvaluations = useMemo(() => {
+    if (!userProfile || !accountUserId) return [];
+    return alertEvaluations.filter((item) => !dismissedAlertIds.includes(item.alert_id));
+  }, [userProfile, accountUserId, alertEvaluations, dismissedAlertIds]);
 
   return (
     <AppContext.Provider
@@ -219,6 +240,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
         saveLocation,
         removeLocation,
         userProfile,
+        accountUserId,
         loginModalOpen,
         setLoginModalOpen,
         saveUserProfile,

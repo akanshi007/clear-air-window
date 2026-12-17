@@ -3,6 +3,7 @@ import {
   BellPlus,
   BellRing,
   CheckCircle2,
+  Lock,
   Mail,
   MessageSquare,
   Play,
@@ -50,7 +51,7 @@ function sendBrowserNotification(ev: AlertEvaluationItem) {
 }
 
 export function AwsAlertsPanel({ location, defaultThreshold = 150 }: AwsAlertsPanelProps) {
-  const { userProfile, setLoginModalOpen, setAlertEvaluations } = useAppContext();
+  const { userProfile, accountUserId, setLoginModalOpen, setAlertEvaluations } = useAppContext();
 
   const activityId = useId();
   const conditionId = useId();
@@ -79,28 +80,36 @@ export function AwsAlertsPanel({ location, defaultThreshold = 150 }: AwsAlertsPa
     setThreshold(defaultThreshold);
   }, [defaultThreshold]);
 
+  // Keep form fields & alert list strictly scoped to signed-in account
   useEffect(() => {
-    if (userProfile?.email && !destination) {
-      setDestination(userProfile.email);
+    if (!userProfile || !accountUserId) {
+      setAlerts([]);
+      setEvaluations([]);
+      setStatusMessage(null);
+      setDestination('');
+      setMobile('');
+      return;
     }
-    if (userProfile?.mobile && !mobile) {
-      setMobile(userProfile.mobile);
-    }
-  }, [userProfile, destination, mobile]);
 
-  useEffect(() => {
-    void loadAlerts();
-  }, []);
+    setDestination(userProfile.email);
+    setMobile(userProfile.mobile ?? '');
+    setStatusMessage(null);
 
-  async function loadAlerts() {
-    try {
-      const res = await fetchAlerts();
-      setAlerts(res.alerts);
-      setSnsConfigured(res.sns_configured);
-    } catch {
-      // ignore initial load error
-    }
-  }
+    let active = true;
+    void fetchAlerts(accountUserId)
+      .then((res) => {
+        if (!active) return;
+        setAlerts(res.alerts);
+        setSnsConfigured(res.sns_configured);
+      })
+      .catch(() => {
+        if (active) setAlerts([]);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [userProfile, accountUserId]);
 
   function handlePollutantChange(next: AlertPollutant) {
     setPollutant(next);
@@ -119,10 +128,15 @@ export function AwsAlertsPanel({ location, defaultThreshold = 150 }: AwsAlertsPa
 
   async function handleCreateAlert(e: React.FormEvent) {
     e.preventDefault();
+    if (!userProfile || !accountUserId) {
+      setLoginModalOpen(true);
+      return;
+    }
     setSaving(true);
     setStatusMessage(null);
     try {
       const res = await createAlertRule({
+        user_id: accountUserId,
         location_name: location.name,
         lat: location.lat,
         lon: location.lon,
@@ -130,8 +144,8 @@ export function AwsAlertsPanel({ location, defaultThreshold = 150 }: AwsAlertsPa
         condition,
         activity_name: activityName.trim() || 'Outdoor Activity',
         threshold,
-        notification_destination: destination.trim() || 'in-app',
-        mobile_destination: mobile.trim() || undefined,
+        notification_destination: destination.trim() || userProfile.email,
+        mobile_destination: mobile.trim() || userProfile.mobile || undefined,
       });
       setAlerts((prev) => [res.alert, ...prev]);
       if (res.initial_evaluation) {
@@ -148,7 +162,7 @@ export function AwsAlertsPanel({ location, defaultThreshold = 150 }: AwsAlertsPa
       setStatusMessage(
         res.sns_mode === 'sns'
           ? 'Activity alert saved in DynamoDB and subscribed for live Amazon SNS SMS + Email!'
-          : 'Activity alert saved! Configure ALERTS_SNS_TOPIC_ARN on the backend to also deliver carrier SMS + Email via Amazon SNS.'
+          : 'Activity alert saved to your account! Configure ALERTS_SNS_TOPIC_ARN on the backend to also send live carrier SMS + Email.'
       );
     } catch (err) {
       setStatusMessage(err instanceof Error ? err.message : 'Failed to create alert.');
@@ -158,10 +172,14 @@ export function AwsAlertsPanel({ location, defaultThreshold = 150 }: AwsAlertsPa
   }
 
   async function handleEvaluateAll() {
+    if (!userProfile || !accountUserId) {
+      setLoginModalOpen(true);
+      return;
+    }
     setEvaluating(true);
     setStatusMessage(null);
     try {
-      const res = await evaluateUserAlerts();
+      const res = await evaluateUserAlerts(accountUserId);
       setEvaluations(res.evaluations);
       setAlertEvaluations(res.evaluations);
       const triggered = res.evaluations.filter((ev) => ev.triggered);
@@ -179,11 +197,47 @@ export function AwsAlertsPanel({ location, defaultThreshold = 150 }: AwsAlertsPa
   }
 
   async function handleDelete(alertId: string) {
-    await deleteAlertRule(alertId);
+    if (!accountUserId) return;
+    await deleteAlertRule(alertId, accountUserId);
     setAlerts((prev) => prev.filter((a) => a.alert_id !== alertId));
     const nextEvals = evaluations.filter((e) => e.alert_id !== alertId);
     setEvaluations(nextEvals);
     setAlertEvaluations(nextEvals);
+  }
+
+  // Mandatory sign-in gate when signed out
+  if (!userProfile || !accountUserId) {
+    return (
+      <section
+        aria-label="Activity notification alerts sign in required"
+        className="rounded-[20px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-6"
+      >
+        <div className="flex flex-col items-start justify-between gap-4 sm:flex-row sm:items-center">
+          <div className="flex items-start gap-3.5">
+            <span className="mt-0.5 inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[var(--accent-soft)] text-[var(--accent)]">
+              <Lock className="h-5 w-5" aria-hidden="true" />
+            </span>
+            <div className="space-y-1">
+              <h3 className="text-base font-semibold text-[var(--text-primary)]">
+                Sign In Required for Personal Alerts · {location.name}
+              </h3>
+              <p className="max-w-xl text-xs leading-relaxed text-[var(--text-secondary)]">
+                Sign in with your Name, Mobile Number &amp; Email or Google ID to configure SMS and Email activity alerts. Only alerts belonging to your signed-in account appear here — signing out keeps them private and hidden.
+              </p>
+            </div>
+          </div>
+
+          <button
+            type="button"
+            onClick={() => setLoginModalOpen(true)}
+            className="inline-flex h-10 shrink-0 items-center gap-2 rounded-[12px] bg-[var(--accent)] px-4 text-xs font-semibold text-[var(--accent-ink)] shadow-sm transition hover:bg-[var(--accent-hover)]"
+          >
+            <UserCheck className="h-4 w-4" aria-hidden="true" />
+            Sign In / Google ID
+          </button>
+        </div>
+      </section>
+    );
   }
 
   return (
@@ -193,9 +247,14 @@ export function AwsAlertsPanel({ location, defaultThreshold = 150 }: AwsAlertsPa
     >
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h3 className="text-base font-semibold text-[var(--text-primary)]">
-            Activity Right-Time Alerts (SMS &amp; Email) · {location.name}
-          </h3>
+          <div className="flex flex-wrap items-center gap-2">
+            <h3 className="text-base font-semibold text-[var(--text-primary)]">
+              Activity Right-Time Alerts (SMS &amp; Email) · {location.name}
+            </h3>
+            <span className="rounded-full bg-[var(--accent-soft)] px-2.5 py-0.5 text-[11px] font-semibold text-[var(--accent)]">
+              Account: {userProfile.first_name} ({userProfile.email})
+            </span>
+          </div>
           <p className="mt-1 text-xs text-[var(--text-secondary)]">
             Example: Set &ldquo;US AQI drops below 150&rdquo; for your walk or kids&rsquo; play to receive an instant SMS &amp; email notification when it is the right time ({snsConfigured ? 'Amazon SNS live' : 'SNS-ready + in-app preview'}).
           </p>
@@ -346,6 +405,7 @@ export function AwsAlertsPanel({ location, defaultThreshold = 150 }: AwsAlertsPa
           <input
             id={emailId}
             type="email"
+            required
             autoComplete="email"
             value={destination}
             onChange={(e) => setDestination(e.target.value)}
@@ -365,20 +425,6 @@ export function AwsAlertsPanel({ location, defaultThreshold = 150 }: AwsAlertsPa
           </button>
         </div>
       </form>
-
-      {!userProfile && (
-        <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl bg-[var(--bg-surface-alt)] px-3.5 py-2 text-xs text-[var(--text-secondary)]">
-          <span>Sign in with your name, mobile &amp; email (or Google ID) to auto-fill alert contacts.</span>
-          <button
-            type="button"
-            onClick={() => setLoginModalOpen(true)}
-            className="inline-flex items-center gap-1 font-semibold text-[var(--accent)] hover:underline"
-          >
-            <UserCheck className="h-3.5 w-3.5" aria-hidden="true" />
-            Sign In Now
-          </button>
-        </div>
-      )}
 
       {statusMessage && (
         <p aria-live="polite" className="mt-3 flex items-center gap-1.5 text-xs text-[var(--accent)]">

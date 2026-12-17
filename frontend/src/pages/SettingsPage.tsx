@@ -18,6 +18,7 @@ export function SettingsPage() {
     duration,
     setDuration,
     userProfile,
+    accountUserId,
     setLoginModalOpen,
     signOutProfile,
   } = useAppContext();
@@ -27,8 +28,13 @@ export function SettingsPage() {
 
   async function handleDurationSave(nextDuration: 1 | 2 | 3) {
     setDuration(nextDuration);
+    if (!accountUserId) {
+      setSavedMsg(`Updated default duration locally to ${nextDuration} hour(s).`);
+      return;
+    }
     try {
       await savePreferences({
+        user_id: accountUserId,
         activity_duration: nextDuration,
         preferred_location: selectedLocation,
         saved_locations: savedLocations,

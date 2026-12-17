@@ -25,9 +25,25 @@ export function AQIHero({ data, meta }: AQIHeroProps) {
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.35 }}
       style={{ background: 'var(--hero-gradient)' }}
-      className="overflow-hidden rounded-[24px] p-6 text-white shadow-sm sm:p-8 lg:p-10"
+      className="relative overflow-hidden rounded-[24px] p-6 text-white shadow-sm sm:p-8 lg:p-10"
     >
-      <div className="grid items-center gap-8 lg:grid-cols-12">
+      {theme === 'festive' && (
+        <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden">
+          <div
+            className="festive-bokeh-orb absolute -left-8 -top-8 h-36 w-36 rounded-full bg-[#fbbf24]/15 blur-2xl"
+            style={{ animationDuration: '4.2s' }}
+          />
+          <div
+            className="festive-bokeh-orb absolute right-12 -top-10 h-44 w-44 rounded-full bg-[#86efac]/15 blur-2xl"
+            style={{ animationDuration: '5s', animationDelay: '0.8s' }}
+          />
+          <div
+            className="festive-bokeh-orb absolute bottom-0 right-1/3 h-28 w-28 rounded-full bg-[#fb7185]/15 blur-2xl"
+            style={{ animationDuration: '4.6s', animationDelay: '1.4s' }}
+          />
+        </div>
+      )}
+      <div className="relative grid items-center gap-8 lg:grid-cols-12">
         <div className="space-y-4 lg:col-span-6">
           <div className="flex flex-wrap items-center gap-2.5 text-xs">
             <span className="font-semibold uppercase tracking-widest text-[#A8E6CF]">

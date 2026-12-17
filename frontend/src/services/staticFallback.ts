@@ -378,11 +378,18 @@ export function fallbackSavePreferences(prefs: Partial<UserPreferences> & { user
   return next;
 }
 
-export function fallbackListAlerts(): AlertRule[] {
+function readAllFallbackAlerts(): AlertRule[] {
   try {
     const raw = localStorage.getItem(ALERTS_KEY);
     return raw ? (JSON.parse(raw) as AlertRule[]) : [];
-  } catch { return []; }
+  } catch {
+    return [];
+  }
+}
+
+export function fallbackListAlerts(userId?: string): AlertRule[] {
+  const all = readAllFallbackAlerts();
+  return userId ? all.filter((a) => a.user_id === userId) : all;
 }
 
 export function fallbackSaveAlert(input: {
@@ -397,7 +404,7 @@ export function fallbackSaveAlert(input: {
   notification_destination: string;
   mobile_destination?: string;
 }): AlertRule {
-  const list = fallbackListAlerts();
+  const list = readAllFallbackAlerts();
   const rule: AlertRule = {
     alert_id: crypto.randomUUID(),
     ...input,
@@ -412,15 +419,15 @@ export function fallbackSaveAlert(input: {
   return rule;
 }
 
-export function fallbackDeleteAlert(alertId: string): boolean {
-  const list = fallbackListAlerts();
-  const next = list.filter((a) => a.alert_id !== alertId);
+export function fallbackDeleteAlert(alertId: string, userId?: string): boolean {
+  const list = readAllFallbackAlerts();
+  const next = list.filter((a) => !(a.alert_id === alertId && (!userId || a.user_id === userId)));
   try { localStorage.setItem(ALERTS_KEY, JSON.stringify(next)); } catch { /* ignore */ }
   return next.length !== list.length;
 }
 
-export async function fallbackEvaluateAlerts(): Promise<AlertEvaluationItem[]> {
-  const rules = fallbackListAlerts();
+export async function fallbackEvaluateAlerts(userId?: string): Promise<AlertEvaluationItem[]> {
+  const rules = fallbackListAlerts(userId);
   const out: AlertEvaluationItem[] = [];
   for (const r of rules) {
     const aq = await fallbackAirQuality(r.lat, r.lon, r.location_name);
