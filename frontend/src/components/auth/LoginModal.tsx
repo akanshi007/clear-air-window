@@ -47,10 +47,22 @@ const ENV_GOOGLE_CLIENT_ID =
 const GOOGLE_CLIENT_ID_STORAGE_KEY = 'clear_air_window_google_client_id_v1';
 const SAVED_ACCOUNTS_KEY = 'clear_air_window_google_accounts_v1';
 
+function isValidGoogleClientId(id: string): boolean {
+  const clean = id.trim();
+  if (!clean) return false;
+  if (/xxxx|example|placeholder/i.test(clean)) return false;
+  return /^\d{6,}-[a-zA-Z0-9_-]{6,}\.apps\.googleusercontent\.com$/.test(clean);
+}
+
 function getEffectiveGoogleClientId(): string {
-  if (ENV_GOOGLE_CLIENT_ID) return ENV_GOOGLE_CLIENT_ID;
+  if (isValidGoogleClientId(ENV_GOOGLE_CLIENT_ID)) return ENV_GOOGLE_CLIENT_ID;
   try {
-    return localStorage.getItem(GOOGLE_CLIENT_ID_STORAGE_KEY)?.trim() || '';
+    const stored = localStorage.getItem(GOOGLE_CLIENT_ID_STORAGE_KEY)?.trim() || '';
+    if (isValidGoogleClientId(stored)) return stored;
+    if (stored) {
+      localStorage.removeItem(GOOGLE_CLIENT_ID_STORAGE_KEY);
+    }
+    return '';
   } catch {
     return '';
   }
@@ -193,7 +205,11 @@ export function LoginModal() {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const activeClientId = customClientId.trim();
+  const activeClientId = isValidGoogleClientId(customClientId)
+    ? customClientId.trim()
+    : ENV_GOOGLE_CLIENT_ID && isValidGoogleClientId(ENV_GOOGLE_CLIENT_ID)
+      ? ENV_GOOGLE_CLIENT_ID
+      : '';
 
   useEffect(() => {
     setFirstName(userProfile?.first_name ?? '');
@@ -336,17 +352,40 @@ export function LoginModal() {
 
   function handleSaveClientId() {
     const cleaned = customClientId.trim();
-    try {
-      if (cleaned) {
-        localStorage.setItem(GOOGLE_CLIENT_ID_STORAGE_KEY, cleaned);
-      } else {
+    if (!cleaned) {
+      try {
         localStorage.removeItem(GOOGLE_CLIENT_ID_STORAGE_KEY);
+      } catch {
+        // ignore
       }
+      setShowOauthConfig(false);
+      setError(null);
+      return;
+    }
+    if (!isValidGoogleClientId(cleaned)) {
+      setError(
+        'Invalid Google OAuth Web Client ID. It must come from Google Cloud Console (e.g. 123456789012-abc...apps.googleusercontent.com) with http://localhost:5173 authorized.'
+      );
+      return;
+    }
+    try {
+      localStorage.setItem(GOOGLE_CLIENT_ID_STORAGE_KEY, cleaned);
       setShowOauthConfig(false);
       setError(null);
     } catch {
       // ignore
     }
+  }
+
+  function handleClearClientId() {
+    setCustomClientId('');
+    try {
+      localStorage.removeItem(GOOGLE_CLIENT_ID_STORAGE_KEY);
+    } catch {
+      // ignore
+    }
+    setShowOauthConfig(false);
+    setError(null);
   }
 
   async function completeLogin(profile: UserProfile) {
@@ -565,90 +604,13 @@ export function LoginModal() {
 
         {step === 'google' ? (
           <div className="space-y-3.5">
-            {/* Live Google OAuth PC Browser Account Picker */}
-            <div className="space-y-2 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface-alt)] p-3.5">
-              {activeClientId ? (
-                <>
-                  <button
-                    type="button"
-                    onClick={openPcGoogleAccountPicker}
-                    className="flex h-10 w-full items-center justify-center gap-2.5 rounded-[12px] bg-[#1a73e8] px-4 text-sm font-semibold text-white shadow-sm hover:bg-[#1557b0]"
-                  >
-                    <GoogleLogoIcon />
-                    Pick Google Account from This PC
-                  </button>
-                  <div className="flex justify-center pt-1">
-                    <div ref={googleBtnRef} />
-                  </div>
-                </>
-              ) : (
-                <div className="space-y-2 text-xs text-[var(--text-secondary)]">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="font-semibold text-[var(--text-primary)]">
-                      Want Google’s Chrome / PC Account Picker popup?
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => setShowOauthConfig((v) => !v)}
-                      className="inline-flex items-center gap-1 font-semibold text-[var(--accent)] hover:underline"
-                    >
-                      <KeyRound className="h-3.5 w-3.5" aria-hidden="true" />
-                      {showOauthConfig ? 'Hide setup' : 'Connect Client ID'}
-                    </button>
-                  </div>
-                  <p className="text-[11px] leading-relaxed text-[var(--text-muted)]">
-                    Browsers require a Google OAuth Client ID authorized for{' '}
-                    <code>http://localhost:5173</code> before opening your PC’s Google account list.
-                  </p>
-                </div>
-              )}
-
-              {(showOauthConfig || (activeClientId && showOauthConfig)) && (
-                <div className="mt-2 space-y-2 border-t border-[var(--border-subtle)] pt-2.5">
-                  <label
-                    htmlFor={oauthClientIdInputId}
-                    className="block text-[11px] font-medium text-[var(--text-secondary)]"
-                  >
-                    Google OAuth Web Client ID (or set VITE_GOOGLE_CLIENT_ID in frontend/.env.local)
-                  </label>
-                  <div className="flex gap-2">
-                    <input
-                      id={oauthClientIdInputId}
-                      type="text"
-                      value={customClientId}
-                      onChange={(e) => setCustomClientId(e.target.value)}
-                      placeholder="123456789-xxxx.apps.googleusercontent.com"
-                      className="h-8 flex-1 rounded-lg border border-[var(--border-strong)] bg-[var(--bg-surface)] px-2.5 text-xs text-[var(--text-primary)]"
-                    />
-                    <button
-                      type="button"
-                      onClick={handleSaveClientId}
-                      className="h-8 rounded-lg bg-[var(--accent)] px-3 text-xs font-semibold text-[var(--accent-ink)]"
-                    >
-                      Save ID
-                    </button>
-                  </div>
-                </div>
-              )}
-
-              {activeClientId && !showOauthConfig && (
-                <button
-                  type="button"
-                  onClick={() => setShowOauthConfig(true)}
-                  className="block w-full text-center text-[11px] text-[var(--text-muted)] hover:underline"
-                >
-                  Change Google OAuth Client ID
-                </button>
-              )}
-            </div>
-
-            {/* Direct Google ID email entry (works offline / without OAuth Client ID too) */}
+            {/* Direct Google / Gmail sign-in form (works immediately without OAuth Error 401) */}
             <form
               onSubmit={handleGoogleSubmit}
               className="space-y-3 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface-alt)] p-4"
             >
               <p className="text-xs font-semibold text-[var(--text-primary)]">
-                Or enter a Google / Gmail ID manually
+                Quick Sign In with Google / Gmail ID
               </p>
 
               <div>
@@ -736,12 +698,108 @@ export function LoginModal() {
               <button
                 type="submit"
                 disabled={saving}
-                className="flex h-10 w-full items-center justify-center gap-2 rounded-[12px] border border-[var(--border-strong)] bg-[var(--bg-surface)] px-4 text-sm font-semibold text-[var(--text-primary)] shadow-sm transition hover:bg-[var(--bg-surface-soft)] disabled:opacity-50"
+                className="flex h-10 w-full items-center justify-center gap-2 rounded-[12px] bg-[#1a73e8] px-4 text-sm font-semibold text-white shadow-sm transition hover:bg-[#1557b0] disabled:opacity-50"
               >
                 <GoogleLogoIcon />
-                {saving ? 'Signing in...' : 'Add & Sign in with This Google ID'}
+                {saving ? 'Signing in...' : 'Sign in with Google ID'}
               </button>
             </form>
+
+            {/* Live Google OAuth PC Browser Account Picker (strictly validated Client ID) */}
+            <div className="space-y-2 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface-alt)] p-3.5">
+              {activeClientId ? (
+                <>
+                  <button
+                    type="button"
+                    onClick={openPcGoogleAccountPicker}
+                    className="flex h-10 w-full items-center justify-center gap-2.5 rounded-[12px] border border-[var(--border-strong)] bg-[var(--bg-surface)] px-4 text-sm font-semibold text-[var(--text-primary)] shadow-sm hover:bg-[var(--bg-surface-soft)]"
+                  >
+                    <GoogleLogoIcon />
+                    Pick Signed-In Google Account (Chrome OAuth)
+                  </button>
+                  <div className="flex justify-center pt-1">
+                    <div ref={googleBtnRef} />
+                  </div>
+                </>
+              ) : (
+                <div className="space-y-1.5 text-xs text-[var(--text-secondary)]">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-semibold text-[var(--text-primary)]">
+                      Optional: Chrome PC Google OAuth Popup
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setShowOauthConfig((v) => !v)}
+                      className="inline-flex items-center gap-1 font-semibold text-[var(--accent)] hover:underline"
+                    >
+                      <KeyRound className="h-3.5 w-3.5" aria-hidden="true" />
+                      {showOauthConfig ? 'Hide OAuth setup' : 'Developer OAuth Setup'}
+                    </button>
+                  </div>
+                  <p className="text-[11px] leading-relaxed text-[var(--text-muted)]">
+                    Google Chrome’s native popup requires a real Google Cloud OAuth Web Client ID for{' '}
+                    <code>http://localhost:5173</code> (otherwise Google blocks it with{' '}
+                    <code>Error 401: invalid_client</code>).
+                  </p>
+                </div>
+              )}
+
+              {(showOauthConfig || (activeClientId && showOauthConfig)) && (
+                <div className="mt-2 space-y-2 border-t border-[var(--border-subtle)] pt-2.5">
+                  <label
+                    htmlFor={oauthClientIdInputId}
+                    className="block text-[11px] font-medium text-[var(--text-secondary)]"
+                  >
+                    Google Cloud OAuth Web Client ID (must end with .apps.googleusercontent.com)
+                  </label>
+                  <div className="flex gap-2">
+                    <input
+                      id={oauthClientIdInputId}
+                      type="text"
+                      value={customClientId}
+                      onChange={(e) => setCustomClientId(e.target.value)}
+                      placeholder="10829...-ab12...apps.googleusercontent.com"
+                      className="h-8 flex-1 rounded-lg border border-[var(--border-strong)] bg-[var(--bg-surface)] px-2.5 text-xs text-[var(--text-primary)]"
+                    />
+                    <button
+                      type="button"
+                      onClick={handleSaveClientId}
+                      className="h-8 rounded-lg bg-[var(--accent)] px-3 text-xs font-semibold text-[var(--accent-ink)]"
+                    >
+                      Save ID
+                    </button>
+                    {activeClientId && (
+                      <button
+                        type="button"
+                        onClick={handleClearClientId}
+                        className="h-8 rounded-lg border border-[var(--high-border)] bg-[var(--high-bg)] px-2.5 text-xs font-semibold text-[var(--high-text)]"
+                      >
+                        Clear
+                      </button>
+                    )}
+                  </div>
+                </div>
+              )}
+
+              {activeClientId && !showOauthConfig && (
+                <div className="flex items-center justify-center gap-3 text-[11px]">
+                  <button
+                    type="button"
+                    onClick={() => setShowOauthConfig(true)}
+                    className="text-[var(--text-muted)] hover:underline"
+                  >
+                    Manage OAuth Client ID
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleClearClientId}
+                    className="text-[var(--high-text)] hover:underline"
+                  >
+                    Disable OAuth Client ID
+                  </button>
+                </div>
+              )}
+            </div>
           </div>
         ) : (
           <>
