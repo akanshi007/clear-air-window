@@ -358,7 +358,8 @@ export async function askAssistant(payload: {
         payload.name,
         payload.duration,
         payload.language,
-        payload.user_name
+        payload.user_name,
+        payload.history
       );
     }
     throw err;

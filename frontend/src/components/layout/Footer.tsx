@@ -8,7 +8,10 @@ export function Footer() {
   const { meta, theme } = useAppContext();
 
   return (
-    <footer className="mt-16 bg-[var(--footer-bg)] text-[var(--footer-text)]">
+    <footer
+      style={{ background: 'var(--footer-bg)' }}
+      className="mt-16 text-[var(--footer-text)]"
+    >
       <div className="mx-auto max-w-[1280px] px-4 py-12 sm:px-6 lg:px-8">
         <div className="grid gap-8 md:grid-cols-12">
           <div className="space-y-3 md:col-span-5">

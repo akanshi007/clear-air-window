@@ -5,8 +5,16 @@ import { handler as healthHandler } from '../functions/get-health/index.js';
 import { handler as preferencesHandler } from '../functions/preferences/index.js';
 import { handler as alertsHandler } from '../functions/alerts/index.js';
 import { askPollutionAssistant } from '../shared/aws/bedrockAssistant.js';
-import { parseHistoryDays, parseUserId, ValidationError } from '../shared/utils/validation.js';
-import type { AirQualityBundle, RecommendationResult } from '../shared/types/domain.js';
+import { getCacheStore } from '../shared/cache/cacheStore.js';
+import { evaluateAlertRules } from '../shared/services/airQualityService.js';
+import { extractMentionedLocation } from '../shared/utils/locationParser.js';
+import {
+  buildLocationKey,
+  parseHistoryDays,
+  parseUserId,
+  ValidationError,
+} from '../shared/utils/validation.js';
+import type { AirQualityBundle, AlertRule, RecommendationResult } from '../shared/types/domain.js';
 
 function makeEvent(
   method: string,
@@ -101,6 +109,178 @@ test('alerts handler validates deletions and rejects invalid threshold', async (
 
   const delMissing = await alertsHandler(makeEvent('DELETE', '/api/alerts', { user_id: 'tester-1' }));
   assert.equal(delMissing.statusCode, 400);
+
+  const testLat = 26.76;
+  const testLon = 83.37;
+  const nowIso = new Date().toISOString();
+  await getCacheStore().put({
+    location_key: buildLocationKey(testLat, testLon),
+    latitude: testLat,
+    longitude: testLon,
+    timezone: 'Asia/Kolkata',
+    utc_offset_seconds: 19800,
+    current: {
+      pm2_5: 24.5,
+      pm10: 48,
+      carbon_monoxide: 220,
+      nitrogen_dioxide: 14,
+      sulphur_dioxide: 6,
+      ozone: 42,
+      us_aqi: 92,
+      european_aqi: 38,
+      us_aqi_category: {
+        label: 'Moderate',
+        range: '51-100',
+        level: 'moderate',
+        guidance: 'Moderate air quality.',
+      },
+      measured_at: nowIso,
+    },
+    weather: {
+      temperature_2m: 22,
+      relative_humidity_2m: 48,
+      precipitation: 0,
+      wind_speed_10m: 8,
+      wind_direction_10m: 140,
+      uv_index: 3,
+      time: nowIso,
+    },
+    hourly: [],
+    source: 'Offline test cache',
+    data_type: 'model_forecast',
+    fetched_at: nowIso,
+    expires_at: Math.floor(Date.now() / 1000) + 600,
+  });
+
+  const sampleRules: AlertRule[] = [
+    {
+      alert_id: 'rule-walk-below',
+      user_id: 'tester-1',
+      location_name: 'Gorakhpur',
+      activity_name: 'Morning Walk',
+      lat: testLat,
+      lon: testLon,
+      pollutant: 'us_aqi',
+      condition: 'below',
+      threshold: 150,
+      notification_destination: 'ananya@example.com',
+      mobile_destination: '9876543210',
+      enabled: true,
+      created_at: nowIso,
+    },
+    {
+      alert_id: 'rule-jog-high',
+      user_id: 'tester-1',
+      location_name: 'Gorakhpur',
+      activity_name: 'Jogging',
+      lat: testLat,
+      lon: testLon,
+      pollutant: 'us_aqi',
+      condition: 'above',
+      threshold: 150,
+      notification_destination: 'ananya@example.com',
+      enabled: true,
+      created_at: nowIso,
+    },
+  ];
+
+  const evals = await evaluateAlertRules(sampleRules);
+  assert.equal(evals.length, 2);
+  assert.equal(evals[0]?.triggered, true);
+  assert.equal(evals[0]?.condition, 'below');
+  assert.equal(evals[0]?.activity_name, 'Morning Walk');
+  assert.ok(evals[0]?.preview_text?.includes('Right Time Alert'));
+  assert.ok(evals[0]?.message.includes('Right time for Morning Walk'));
+  assert.equal(evals[1]?.triggered, false);
+
+  const softRes = await askPollutionAssistant({
+    question: 'Can parents send children outside to play right now?',
+    locationName: 'Gorakhpur',
+    bundle: {
+      location_key: buildLocationKey(testLat, testLon),
+      latitude: testLat,
+      longitude: testLon,
+      timezone: 'Asia/Kolkata',
+      utc_offset_seconds: 19800,
+      current: {
+        pm2_5: 18,
+        pm10: 32,
+        carbon_monoxide: 180,
+        nitrogen_dioxide: 10,
+        sulphur_dioxide: 4,
+        ozone: 40,
+        us_aqi: 64,
+        european_aqi: 28,
+        us_aqi_category: {
+          label: 'Moderate',
+          range: '51-100',
+          level: 'moderate',
+          guidance: 'Moderate.',
+        },
+        measured_at: nowIso,
+      },
+      weather: {
+        temperature_2m: 23,
+        relative_humidity_2m: 44,
+        precipitation: 0,
+        wind_speed_10m: 9,
+        wind_direction_10m: 90,
+        time: nowIso,
+      },
+      hourly: [],
+      source: 'Offline test cache',
+      data_type: 'model_forecast',
+      fetched_at: nowIso,
+      expires_at: Math.floor(Date.now() / 1000) + 600,
+    },
+    recommendations: {
+      location: 'Gorakhpur',
+      duration_hours: 2,
+      evaluated_hours: 24,
+      baseline_24h_avg_pm25: 25,
+      recommendations: [],
+      disclaimer: 'Guide only',
+      limitations: [],
+    },
+    trendInsight: {
+      direction: 'Stable',
+      change_percent: 0,
+      peak_hour: nowIso,
+      peak_pm25: 18,
+      lowest_hour: nowIso,
+      lowest_pm25: 18,
+      spike_hours: [],
+      summary: 'Steady air.',
+    },
+    userName: 'Ananya',
+  });
+  assert.ok(/\p{Extended_Pictographic}/u.test(softRes.answer));
+  assert.ok(softRes.answer.includes('Ananya'));
+
+  assert.equal(
+    extractMentionedLocation('What is the forecast of Delhi?', [], 'Bergama'),
+    'Delhi'
+  );
+  assert.equal(
+    extractMentionedLocation('दिल्ली का मौसम कैसा है?', [], 'Bergama'),
+    'Delhi'
+  );
+  assert.equal(
+    extractMentionedLocation('Delhi vs Bergama air quality', [], 'Bergama'),
+    'Delhi'
+  );
+  assert.equal(
+    extractMentionedLocation('Can children play outside in winter for 2 hours?', [], 'Bergama'),
+    null
+  );
+  assert.equal(
+    extractMentionedLocation(
+      'Can kids play outside there?',
+      [{ role: 'user', text: 'What is the forecast of Tokyo?' }],
+      'Bergama'
+    ),
+    'Tokyo'
+  );
 });
 
 test('grounded pollution assistant answers strictly from live context', async () => {

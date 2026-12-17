@@ -4,6 +4,7 @@ import type {
   AirQualityBundle,
   AssistantResponse,
   HourlyForecastPoint,
+  LocationPoint,
   RecommendationResult,
 } from '../types/domain.js';
 import { getBedrockClient } from '../utils/awsClients.js';
@@ -24,6 +25,7 @@ export interface AssistantContext {
   history?: ChatTurn[];
   language?: AssistantLanguage;
   userName?: string;
+  resolvedLocation?: LocationPoint;
 }
 
 interface PeriodSummary {
@@ -290,11 +292,11 @@ function answerHindiGrounded(ctx: AssistantContext, periods: PeriodSummary): str
   if (/क्यों|ज्यादा|खराब|बढ़|पूर्वानुमान|आगे|कल|kyun|kyu|zyada|kharab|trend|forecast|why|high/.test(q)) {
     const windNote =
       wind !== null && wind < 8
-        ? `अभी हवा धीमी (${wind.toFixed(1)} km/h) चल रही है, इसलिए हवा के कण धीरे-धीरे छंट रहे हैं 🍃।`
+        ? `हवा हल्की (${wind.toFixed(1)} km/h) है 🍃।`
         : wind !== null
           ? `हवा की गति ${wind.toFixed(1)} km/h है 💨।`
           : '';
-    return `${locationName} में अभी PM2.5 ${pm25 !== null ? `${pm25.toFixed(1)} µg/m³` : 'N/A'} (${catHi}) है। ${windNote} अगले 24 घंटों में सबसे साफ समय ${formatClock12(trendInsight.lowest_hour)} (${trendInsight.lowest_pm25 ?? 'N/A'} µg/m³) के आसपास रहने की उम्मीद है 🌤️।`;
+    return `${greetName}, ${locationName} में अभी US AQI ${aqi !== null ? Math.round(aqi) : 'N/A'} (${catHi}), PM2.5 ${pm25 !== null ? `${pm25.toFixed(1)} µg/m³` : 'N/A'} और तापमान ${temp !== null ? `${temp.toFixed(1)}°C` : 'N/A'} है 🌤️। ${windNote}${top ? ` सबसे साफ ${recommendations.duration_hours} घंटे का समय ${bestTimePhrase} रहेगा ✨,` : ''} और सबसे कम प्रदूषण ${formatClock12(trendInsight.lowest_hour)} (${trendInsight.lowest_pm25 ?? 'N/A'} µg/m³) के आसपास रहने का अनुमान है 🌿।`;
   }
 
   return `नमस्ते ${greetName}! 🌸 ${locationName} में अभी हवा ${catHi} है (US AQI ${aqi !== null ? Math.round(aqi) : 'N/A'}, PM2.5 ${pm25 !== null ? `${pm25.toFixed(1)} µg/m³` : 'N/A'}) और तापमान ${temp !== null ? `${temp.toFixed(1)}°C` : 'N/A'} है।${top ? ` बाहर जाने के लिए सबसे साफ ${recommendations.duration_hours} घंटे का समय ${bestTimePhrase} रहेगा ✨🌿।` : ''}`;
@@ -332,9 +334,9 @@ function answerEnglishGrounded(ctx: AssistantContext, periods: PeriodSummary): s
       return `${greet} 💙, right now ${locationName}'s air is ${category} (US AQI ${Math.round(aqi!)}, PM2.5 ${pm25?.toFixed(1) ?? 'N/A'} µg/m³) 🌫️. Cozy indoor games are much kinder on little lungs right now 🧸✨.${top ? ` If you want a short outdoor break, ${bestSlot} looks like the cleanest window today 🌿.` : ''}${tempTip}`;
     }
     if (isElevated) {
-      return `In ${locationName}, US AQI is currently ${Math.round(aqi!)} (${category}) 🌤️. Kids can enjoy brief outdoor play, though taking it easy or waiting for ${bestSlot} is even gentler 🌿.${tempTip}`;
+      return `${greet} 🌸, in ${locationName}, US AQI is currently ${Math.round(aqi!)} (${category}) 🌤️. Kids can enjoy brief outdoor play, though taking it easy or waiting for ${bestSlot} is even gentler 🌿.${tempTip}`;
     }
-    return `Good news! 🌿 Air quality in ${locationName} is ${category} (US AQI ${aqi !== null ? Math.round(aqi) : 'N/A'}), so kids can happily play outside today 🎈☀️.${top ? ` The freshest ${recommendations.duration_hours}-hour stretch is ${bestSlot} ✨.` : ''}${tempTip}`;
+    return `Good news${userName ? `, ${userName}` : ''}! 🌿 Air quality in ${locationName} is ${category} (US AQI ${aqi !== null ? Math.round(aqi) : 'N/A'}), so kids can happily play outside today 🎈☀️.${top ? ` The freshest ${recommendations.duration_hours}-hour stretch is ${bestSlot} ✨.` : ''}${tempTip}`;
   }
 
   if (/\b(elder|elders|elderly|senior|seniors|grandparent|grandparents|grandma|grandpa|old|aged|parents)\b/.test(q)) {
@@ -431,11 +433,11 @@ function answerEnglishGrounded(ctx: AssistantContext, periods: PeriodSummary): s
   if (/trend|chang|forecast|later|tomorrow|24|hour|better|worse/.test(q)) {
     const dir =
       trendInsight.direction === 'Falling'
-        ? 'Lovely news — air quality is expected to gently improve over the next 24 hours ✨.'
+        ? 'Air quality looks set to gently improve over the next 24 hours ✨.'
         : trendInsight.direction === 'Rising'
-          ? 'Heads up — pollution may pick up a little later in the next 24 hours 🌫️.'
+          ? 'Heads up — pollution may edge higher later over the next 24 hours 🌫️.'
           : 'Air quality looks fairly steady over the next 24 hours 🌤️.';
-    return `${dir} In ${locationName}, the cleanest hour looks like ${formatClock12(trendInsight.lowest_hour)} (${trendInsight.lowest_pm25 ?? 'N/A'} µg/m³).`;
+    return `${greet}! 🌸 Right now in ${locationName}, US AQI is ${aqi !== null ? Math.round(aqi) : 'N/A'} (${category}), PM2.5 is ${pm25 !== null ? `${pm25.toFixed(1)} µg/m³` : 'N/A'}, and temperature is ${temp !== null ? `${temp.toFixed(1)}°C` : 'N/A'}. ${dir}${top ? ` Your freshest ${recommendations.duration_hours}-hour window is ${bestSlot},` : ''} with the cleanest hour near ${formatClock12(trendInsight.lowest_hour)} (${trendInsight.lowest_pm25 ?? 'N/A'} µg/m³) 🌿.`;
   }
 
   return `${greet}! 🌸 In ${locationName}, air quality is ${category} (US AQI ${aqi !== null ? Math.round(aqi) : 'N/A'}, PM2.5 ${pm25 !== null ? `${pm25.toFixed(1)} µg/m³` : 'N/A'}) and it's ${temp !== null ? `${temp.toFixed(1)}°C` : 'mild'} outside.${top ? ` Your cleanest ${recommendations.duration_hours}-hour window is ${bestSlot} ✨🌿.` : ''}`;
@@ -516,6 +518,7 @@ export async function askPollutionAssistant(ctx: AssistantContext): Promise<Assi
           model_id: modelId,
           grounded_facts: facts,
           disclaimer,
+          resolved_location: ctx.resolvedLocation,
         };
       }
     } catch (err) {
@@ -536,5 +539,6 @@ export async function askPollutionAssistant(ctx: AssistantContext): Promise<Assi
     model_id: modelId ? `${modelId} (fallback)` : 'clear-air-assistant-multilingual-v3',
     grounded_facts: facts,
     disclaimer,
+    resolved_location: ctx.resolvedLocation,
   };
 }

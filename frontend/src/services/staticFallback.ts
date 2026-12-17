@@ -460,6 +460,75 @@ export async function fallbackEvaluateAlerts(): Promise<AlertEvaluationItem[]> {
   return out;
 }
 
+const FALLBACK_HINDI_CITIES: Record<string, string> = {
+  'नई दिल्ली': 'New Delhi',
+  दिल्ली: 'Delhi',
+  मुंबई: 'Mumbai',
+  बेंगलुरु: 'Bengaluru',
+  कोलकाता: 'Kolkata',
+  गोरखपुर: 'Gorakhpur',
+  लखनऊ: 'Lucknow',
+  जयपुर: 'Jaipur',
+  पटना: 'Patna',
+  वाराणसी: 'Varanasi',
+  नोएडा: 'Noida',
+  हैदराबाद: 'Hyderabad',
+  चेन्नई: 'Chennai',
+  पुणे: 'Pune',
+  लंदन: 'London',
+  पेरिस: 'Paris',
+  टोक्यो: 'Tokyo',
+  दुबई: 'Dubai',
+  न्यूयॉर्क: 'New York',
+  बर्गामा: 'Bergama',
+};
+
+const FALLBACK_STOPWORDS = new Set([
+  'the', 'a', 'an', 'my', 'our', 'today', 'tonight', 'tomorrow', 'now', 'morning', 'afternoon',
+  'evening', 'night', 'winter', 'summer', 'christmas', 'weather', 'forecast', 'aqi', 'pm2.5',
+  'pm10', 'air', 'quality', 'pollution', 'temperature', 'rain', 'kids', 'kid', 'children', 'child',
+  'elder', 'elders', 'elderly', 'seniors', 'parents', 'walk', 'run', 'jog', 'cycling', 'party',
+  'picnic', 'play', 'english', 'hindi', 'outdoor', 'outside', 'indoors', 'home', 'school', 'office',
+  'hours', 'hour', 'time', 'clean', 'there', 'here', 'area', 'city', 'place',
+]);
+
+function extractFallbackMentionedCity(
+  question: string,
+  currentName: string,
+  history?: Array<{ role: 'user' | 'assistant'; text: string }>
+): string | null {
+  const found: string[] = [];
+  for (const [hi, en] of Object.entries(FALLBACK_HINDI_CITIES)) {
+    if (question.includes(hi)) found.push(en);
+  }
+  const regexes = [
+    /\b(?:of|in|at|for|near|around|about|visiting|visit)\s+([A-Za-z][A-Za-z\s.'-]{1,32}?)(?=\s+(?:today|tonight|tomorrow|right now|now|for|with|and|or|vs|is|are|can|please)\b|[?!.,]|$)/gi,
+    /^\s*(?:tell me\s+|check\s+|show me\s+|how is\s+)?([A-Za-z][A-Za-z.'-]{1,22})\s+(?:forecast|weather|aqi|air quality|pollution)\b/gi,
+  ];
+  for (const rx of regexes) {
+    for (const m of question.matchAll(rx)) {
+      const cleaned = (m[1] || '').trim().replace(/^(?:the|a|an)\s+/i, '').trim();
+      const lower = cleaned.toLowerCase();
+      if (cleaned.length >= 2 && !FALLBACK_STOPWORDS.has(lower) && !lower.split(/\s+/).every((w) => FALLBACK_STOPWORDS.has(w))) {
+        found.push(cleaned);
+      }
+    }
+  }
+  const cur = currentName.trim().toLowerCase();
+  const diff = found.find((c) => c.toLowerCase() !== cur && !cur.includes(c.toLowerCase()));
+  if (diff) return diff;
+  if (found.length > 0) return found[0];
+  if (history?.length && /\b(there|that place|that city)\b|वहाँ/i.test(question)) {
+    for (let i = history.length - 1; i >= 0; i--) {
+      if (history[i]?.role === 'user') {
+        const prev = extractFallbackMentionedCity(history[i].text, '', []);
+        if (prev) return prev;
+      }
+    }
+  }
+  return null;
+}
+
 export async function fallbackAskAssistant(
   question: string,
   lat: number,
@@ -467,11 +536,47 @@ export async function fallbackAskAssistant(
   name: string,
   duration: 1 | 2 | 3,
   language: 'auto' | 'en' | 'hi' = 'auto',
-  userName?: string
+  userName?: string,
+  history?: Array<{ role: 'user' | 'assistant'; text: string }>
 ): Promise<{ data: AssistantResponse; meta: ApiMeta }> {
+  let targetLat = lat;
+  let targetLon = lon;
+  let targetName = name;
+  let resolvedLocation: LocationPoint | undefined;
+
+  const mentioned = extractFallbackMentionedCity(question, name, history);
+  if (mentioned && mentioned.toLowerCase() !== name.trim().toLowerCase()) {
+    try {
+      const geoRes = await fetch(
+        `https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(mentioned)}&count=3&language=en&format=json`
+      );
+      if (geoRes.ok) {
+        const geoJson = (await geoRes.json()) as {
+          results?: Array<{ name: string; country?: string; admin1?: string; latitude: number; longitude: number; timezone?: string }>;
+        };
+        const hit = geoJson.results?.[0];
+        if (hit) {
+          targetLat = hit.latitude;
+          targetLon = hit.longitude;
+          targetName = hit.name;
+          resolvedLocation = {
+            name: hit.name,
+            country: hit.country,
+            admin1: hit.admin1,
+            lat: hit.latitude,
+            lon: hit.longitude,
+            timezone: hit.timezone,
+          };
+        }
+      }
+    } catch {
+      // keep current location if geocoding fails offline
+    }
+  }
+
   const [aq, rec] = await Promise.all([
-    fallbackAirQuality(lat, lon, name),
-    fallbackRecommendations(lat, lon, name, duration),
+    fallbackAirQuality(targetLat, targetLon, targetName),
+    fallbackRecommendations(targetLat, targetLon, targetName, duration),
   ]);
   const top = rec.data.recommendations[0];
   const q = question.toLowerCase();
@@ -495,42 +600,43 @@ export async function fallbackAskAssistant(
     if (/बच्च|खेल|bachch|kid|child|play/.test(q)) {
       answer =
         aqiNum !== null && aqiNum > 150
-          ? `${greetHi}, ${name} में अभी US AQI ${aqi} थोड़ा भारी है 🌫️, इसलिए बच्चों के लिए अभी घर में प्यार से खेलना ज़्यादा सुरक्षित रहेगा 🧸।${slot ? ` सबसे साफ समय ${slot} रहेगा 🌿।` : ''}`
-          : `${greetHi}, अच्छी खबर है! ${name} में US AQI ${aqi} है, तो बच्चे खुशी से बाहर खेल सकते हैं 🎈☀️${slot ? ` — सबसे ताज़ा समय ${slot} रहेगा 🌿` : ''}।`;
+          ? `${greetHi}, ${targetName} में अभी US AQI ${aqi} थोड़ा भारी है 🌫️, इसलिए बच्चों के लिए अभी घर में प्यार से खेलना ज़्यादा सुरक्षित रहेगा 🧸।${slot ? ` सबसे साफ समय ${slot} रहेगा 🌿।` : ''}`
+          : `${greetHi}, अच्छी खबर है! ${targetName} में US AQI ${aqi} है, तो बच्चे खुशी से बाहर खेल सकते हैं 🎈☀️${slot ? ` — सबसे ताज़ा समय ${slot} रहेगा 🌿` : ''}।`;
     } else if (/बुजुर्ग|दादा|दादी|bujurg|elder|senior/.test(q)) {
-      answer = `${greetHi}, ${name} में अभी US AQI ${aqi} और तापमान ${temp} है 🌤️। बुजुर्ग आराम से टहलने के लिए${slot ? ` ${slot} का साफ समय चुन सकते हैं 🚶🏽‍♂️🌿` : ' हल्का टहल सकते हैं 🌸'}।`;
+      answer = `${greetHi}, ${targetName} में अभी US AQI ${aqi} और तापमान ${temp} है 🌤️। बुजुर्ग आराम से टहलने के लिए${slot ? ` ${slot} का साफ समय चुन सकते हैं 🚶🏽‍♂️🌿` : ' हल्का टहल सकते हैं 🌸'}।`;
     } else if (/पार्टी|party|picnic|पिकनिक/.test(q)) {
-      answer = `${name} में पार्टी के लिए तापमान ${temp} और PM2.5 ${pm} है 🎉।${aqiNum !== null && aqiNum > 150 ? ' हवा भारी होने से इनडोर या ढकी जगह ज़्यादा आरामदायक रहेगी ✨।' : ' मौसम प्यारा और मज़ेदार लग रहा है ✨🌸।'}`;
+      answer = `${targetName} में पार्टी के लिए तापमान ${temp} और PM2.5 ${pm} है 🎉।${aqiNum !== null && aqiNum > 150 ? ' हवा भारी होने से इनडोर या ढकी जगह ज़्यादा आरामदायक रहेगी ✨।' : ' मौसम प्यारा और मज़ेदार लग रहा है ✨🌸।'}`;
     } else {
-      answer = `${greetHi}, ${name} में अभी PM2.5 स्तर ${pm}, US AQI ${aqi} और तापमान ${temp} है 🌤️।${slot ? ` बाहर जाने के लिए सबसे प्यारा और साफ समय ${slot} है 🌿✨।` : ''}`;
+      answer = `${greetHi}, ${targetName} में अभी PM2.5 स्तर ${pm}, US AQI ${aqi} और तापमान ${temp} है 🌤️।${slot ? ` बाहर जाने के लिए सबसे प्यारा और साफ समय ${slot} है 🌿✨।` : ''}`;
     }
   } else if (/kid|child|play|park/.test(q)) {
     answer =
       aqiNum !== null && aqiNum > 150
-        ? `${greetEn} 💙, air quality in ${name} is ${aq.data.current.us_aqi_category.label} (US AQI ${aqi}) 🌫️, so cozy indoor play is kinder on little lungs right now 🧸.${slot ? ` If going out briefly, ${slot} looks cleanest 🌿.` : ''}`
-        : `Good news${userName ? `, ${userName}` : ''}! 🌿 Air quality in ${name} is ${aq.data.current.us_aqi_category.label} (US AQI ${aqi}) ☀️. Kids can happily play outside${slot ? `, with ${slot} being cleanest ✨` : ''}!`;
+        ? `${greetEn} 💙, air quality in ${targetName} is ${aq.data.current.us_aqi_category.label} (US AQI ${aqi}) 🌫️, so cozy indoor play is kinder on little lungs right now 🧸.${slot ? ` If going out briefly, ${slot} looks cleanest 🌿.` : ''}`
+        : `Good news${userName ? `, ${userName}` : ''}! 🌿 Air quality in ${targetName} is ${aq.data.current.us_aqi_category.label} (US AQI ${aqi}) ☀️. Kids can happily play outside${slot ? `, with ${slot} being cleanest ✨` : ''}!`;
   } else if (/elder|senior|grandparent/.test(q)) {
-    answer = `${greetEn} 🌸, in ${name}, US AQI is ${aqi} and temperature is ${temp}. For elderly family members,${slot ? ` ${slot} is the calmest, cleanest window for a gentle walk 🚶🏽‍♂️🌿` : ' a short, easy stroll works nicely ✨'}.`;
+    answer = `${greetEn} 🌸, in ${targetName}, US AQI is ${aqi} and temperature is ${temp}. For elderly family members,${slot ? ` ${slot} is the calmest, cleanest window for a gentle walk 🚶🏽‍♂️🌿` : ' a short, easy stroll works nicely ✨'}.`;
   } else if (/party|picnic|rooftop|event/.test(q)) {
-    answer = `Sounds lovely! 🎉 In ${name}, temperature is ${temp} and PM2.5 is ${pm} (US AQI ${aqi}) 🌤️.${aqiNum !== null && aqiNum > 150 ? ' A cozy indoor or covered space would be much more comfortable right now ✨.' : ' Conditions look bright and welcoming for your gathering ✨🌸!'}`;
+    answer = `Sounds lovely! 🎉 In ${targetName}, temperature is ${temp} and PM2.5 is ${pm} (US AQI ${aqi}) 🌤️.${aqiNum !== null && aqiNum > 150 ? ' A cozy indoor or covered space would be much more comfortable right now ✨.' : ' Conditions look bright and welcoming for your gathering ✨🌸!'}`;
   } else if (/weather|rain|cold|temp|jacket/.test(q)) {
-    answer = `${name} is currently ${temp} 🌡️ with ${aq.data.weather.relative_humidity_2m ?? 'N/A'}% humidity and wind at ${wind} 💨.`;
+    answer = `${targetName} is currently ${temp} 🌡️ with ${aq.data.weather.relative_humidity_2m ?? 'N/A'}% humidity and wind at ${wind} 💨.`;
   } else {
-    answer = `${greetEn} 🌸, ${name} currently has PM2.5 at ${pm} (US AQI ${aqi}, ${aq.data.current.us_aqi_category.label}) and temperature ${temp} 🌤️.${slot ? ` The cleanest ${duration}-hour window today is ${slot} 🌿✨.` : ''}`;
+    answer = `${greetEn} 🌸, ${targetName} currently has PM2.5 at ${pm} (US AQI ${aqi}, ${aq.data.current.us_aqi_category.label}) and temperature ${temp} 🌤️.${slot ? ` The cleanest ${duration}-hour window today is ${slot} 🌿✨.` : ''}`;
   }
   return {
     data: {
       answer,
       language: isHindi ? 'hi' : 'en',
       provider: 'grounded-local-engine',
-      model_id: 'browser-fallback-v2',
+      model_id: 'browser-fallback-v3',
       grounded_facts: [
-        `Current PM2.5: ${pm}`,
+        `Current PM2.5 (${targetName}): ${pm}`,
         `Wind: ${wind}`,
       ],
       disclaimer: isHindi
         ? 'लाइव Open-Meteo मॉडल डेटा पर आधारित; चिकित्सीय सलाह नहीं।'
         : 'Grounded strictly on live Open-Meteo model readings; not medical advice.',
+      resolved_location: resolvedLocation,
     },
     meta: staticMeta(),
   };

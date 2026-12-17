@@ -10,7 +10,11 @@ export function MainLayout({ children }: { children: ReactNode }) {
   const { theme } = useAppContext();
 
   return (
-    <div className="relative flex min-h-screen flex-col bg-[var(--bg-canvas)] text-[var(--text-primary)]">
+    <div
+      className={`relative flex min-h-screen flex-col bg-[var(--bg-canvas)] text-[var(--text-primary)] ${
+        theme === 'festive' ? 'festive-canvas-bg' : ''
+      }`}
+    >
       {theme === 'festive' && <SnowfallOverlay />}
 
       <div className="relative z-10 flex min-h-screen flex-col">

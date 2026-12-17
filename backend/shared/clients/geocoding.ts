@@ -56,6 +56,7 @@ export interface SearchLocationsOptions {
   countryCode?: string;
   stateName?: string;
   limit?: number;
+  global?: boolean;
 }
 
 function normalizeStateText(s?: string): string {
@@ -75,10 +76,10 @@ export async function searchLocations(
   if (trimmed.length < 2) return [];
 
   const limit = opts.limit ?? 10;
-  const countryCode = (opts.countryCode || 'IN').toUpperCase();
+  const countryCode = opts.global ? '' : (opts.countryCode ?? 'IN').toUpperCase();
   const targetState = normalizeStateText(opts.stateName);
 
-  const cacheKey = `${trimmed.toLowerCase()}_${countryCode}_${targetState}_${limit}`;
+  const cacheKey = `${trimmed.toLowerCase()}_${countryCode || 'GLOBAL'}_${targetState}_${limit}`;
   const cached = geoCache.get(cacheKey);
   if (cached && cached.expiresAt > Date.now()) {
     return cached.results;
@@ -86,12 +87,14 @@ export async function searchLocations(
 
   const timeoutMs = Number(process.env.UPSTREAM_TIMEOUT_MS || 8000);
 
-  // First check matching curated state/city entries immediately
+  // Check matching curated Indian state/city entries immediately
   const localMatches: LocationPoint[] = [];
   for (const st of INDIA_STATES_AND_PLACES) {
     if (targetState && normalizeStateText(st.state) !== targetState) continue;
     for (const p of st.places) {
-      if (p.name.toLowerCase().includes(trimmed.toLowerCase())) {
+      const pLower = p.name.toLowerCase();
+      const qLower = trimmed.toLowerCase();
+      if (opts.global ? pLower === qLower : pLower.includes(qLower)) {
         localMatches.push(p);
       }
     }
@@ -129,9 +132,9 @@ export async function searchLocations(
       timezone: item.timezone,
     }));
 
-    // If Open-Meteo didn't return a small village/district in the selected state, check Nominatim
-    if (mapped.length === 0 && opts.stateName) {
-      const nomResults = await searchNominatimIndia(trimmed, opts.stateName, limit);
+    // If Open-Meteo didn't return a match in the selected region, check Nominatim
+    if (mapped.length === 0 && (opts.stateName || opts.global)) {
+      const nomResults = await searchNominatimIndia(trimmed, opts.stateName, limit, opts.global);
       if (nomResults.length > 0) {
         geoCache.set(cacheKey, { results: nomResults, expiresAt: Date.now() + 3600_000 });
         return nomResults;
@@ -142,7 +145,7 @@ export async function searchLocations(
     geoCache.set(cacheKey, { results: merged, expiresAt: Date.now() + 3600_000 });
     return merged;
   } catch {
-    const nomResults = await searchNominatimIndia(trimmed, opts.stateName, limit).catch(() => []);
+    const nomResults = await searchNominatimIndia(trimmed, opts.stateName, limit, opts.global).catch(() => []);
     const merged = dedupeLocations([...localMatches, ...nomResults]).slice(0, limit);
     if (merged.length > 0) {
       geoCache.set(cacheKey, { results: merged, expiresAt: Date.now() + 3600_000 });
@@ -154,12 +157,15 @@ export async function searchLocations(
 async function searchNominatimIndia(
   query: string,
   stateName?: string,
-  limit = 8
+  limit = 8,
+  isGlobal = false
 ): Promise<LocationPoint[]> {
-  const q = stateName ? `${query}, ${stateName}, India` : `${query}, India`;
+  const q = isGlobal ? query : stateName ? `${query}, ${stateName}, India` : `${query}, India`;
   const nomUrl = new URL('https://nominatim.openstreetmap.org/search');
   nomUrl.searchParams.set('q', q);
-  nomUrl.searchParams.set('countrycodes', 'in');
+  if (!isGlobal) {
+    nomUrl.searchParams.set('countrycodes', 'in');
+  }
   nomUrl.searchParams.set('format', 'jsonv2');
   nomUrl.searchParams.set('addressdetails', '1');
   nomUrl.searchParams.set('limit', String(limit));

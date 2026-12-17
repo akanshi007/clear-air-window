@@ -1,7 +1,8 @@
 import { useEffect, useId, useRef, useState } from 'react';
-import { Mic, MicOff, Send, Volume2, VolumeX } from 'lucide-react';
+import { MapPin, Mic, MicOff, Send, Volume2, VolumeX } from 'lucide-react';
 import { useAppContext } from '../contexts/AppContext';
 import { askAssistant } from '../services/apiClient';
+import type { LocationPoint } from '../types/api';
 import { LocationHeader } from '../components/layout/LocationHeader';
 
 interface SpeechRecognitionAlternativeLike {
@@ -52,13 +53,14 @@ interface ChatMessage {
   text: string;
   language?: 'en' | 'hi';
   viaVoice?: boolean;
+  resolvedLocation?: LocationPoint;
 }
 
 const QUICK_QUESTIONS_EN = [
   'Can my kids play outside today?',
+  'What is the forecast of Delhi?',
   'Is it good for an elderly walk?',
   'Is tonight okay for an outdoor party?',
-  'Will it rain or feel cold today?',
 ];
 
 const QUICK_QUESTIONS_HI = [
@@ -69,7 +71,7 @@ const QUICK_QUESTIONS_HI = [
 ];
 
 export function AiChatPage() {
-  const { selectedLocation: location, duration, userProfile } = useAppContext();
+  const { selectedLocation: location, setSelectedLocation, duration, userProfile } = useAppContext();
   const inputId = useId();
   const [chatLang, setChatLang] = useState<ChatLanguagePref>('auto');
   const [lastDetectedLang, setLastDetectedLang] = useState<'en' | 'hi'>('en');
@@ -206,6 +208,7 @@ export function AiChatPage() {
           role: 'assistant',
           language: replyLang,
           text: replyText,
+          resolvedLocation: res.data.resolved_location,
         },
       ]);
 
@@ -359,6 +362,23 @@ export function AiChatPage() {
               {msg.viaVoice && (
                 <span className="mt-1 block text-[11px] opacity-80">Asked by voice</span>
               )}
+              {msg.resolvedLocation &&
+                msg.resolvedLocation.name.toLowerCase() !== location.name.toLowerCase() && (
+                  <div className="mt-2 flex flex-wrap items-center gap-2 border-t border-[var(--border-subtle)]/70 pt-2">
+                    <span className="inline-flex items-center gap-1 text-[11px] text-[var(--text-secondary)]">
+                      <MapPin className="h-3 w-3 text-[var(--accent)]" aria-hidden="true" />
+                      Live data for {msg.resolvedLocation.name}
+                      {msg.resolvedLocation.country ? `, ${msg.resolvedLocation.country}` : ''}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => msg.resolvedLocation && setSelectedLocation(msg.resolvedLocation)}
+                      className="rounded-full bg-[var(--accent-soft)] px-2.5 py-0.5 text-[11px] font-semibold text-[var(--accent)] hover:underline"
+                    >
+                      Switch dashboard here
+                    </button>
+                  </div>
+                )}
               {msg.role === 'assistant' && ttsSupported && !msg.id.startsWith('welcome') && (
                 <button
                   type="button"

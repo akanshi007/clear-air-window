@@ -180,6 +180,7 @@ export interface AssistantResponse {
   model_id: string;
   grounded_facts: string[];
   disclaimer: string;
+  resolved_location?: LocationPoint;
 }
 
 export interface HealthStatusData {
