@@ -12,21 +12,29 @@ import {
 } from 'recharts';
 import { fetchHistory } from '../services/apiClient';
 import type { ForecastResponseData, HistoricalTrendsData, LocationPoint } from '../types/api';
+import type { AppTheme } from '../utils/aqiLabels';
 import { formatDayTag, formatHourLabel, formatShortHour } from '../utils/formatters';
 import { EmptyState } from '../components/StatusStates';
 
 interface ForecastPageProps {
   location: LocationPoint;
   data: ForecastResponseData | null;
-  theme: 'dark' | 'light';
+  theme: AppTheme;
 }
 
 type PollutantSeries = 'pm2_5' | 'pm10' | 'us_aqi';
 
-function getSeriesMeta(theme: 'dark' | 'light'): Record<
+function getSeriesMeta(theme: AppTheme): Record<
   PollutantSeries,
   { label: string; unit: string; stroke: string; fill: string }
 > {
+  if (theme === 'christmas') {
+    return {
+      pm2_5: { label: 'PM2.5', unit: 'µg/m³', stroke: '#166534', fill: '#dcfce7' },
+      pm10: { label: 'PM10', unit: 'µg/m³', stroke: '#b91c1c', fill: '#fee2e2' },
+      us_aqi: { label: 'US AQI', unit: 'index', stroke: '#0369a1', fill: '#e0f2fe' },
+    };
+  }
   if (theme === 'light') {
     return {
       pm2_5: { label: 'PM2.5', unit: 'µg/m³', stroke: '#0f766e', fill: '#ccfbf1' },

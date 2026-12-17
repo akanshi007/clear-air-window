@@ -322,6 +322,7 @@ export async function askAssistant(payload: {
   name: string;
   duration: 1 | 2 | 3;
   history?: Array<{ role: 'user' | 'assistant'; text: string }>;
+  language?: 'auto' | 'en' | 'hi';
 }): Promise<{ data: AssistantResponse; meta: ApiMeta }> {
   try {
     return await requestApi<AssistantResponse>('/api/assistant', {
@@ -330,7 +331,14 @@ export async function askAssistant(payload: {
     });
   } catch (err) {
     if (shouldUseStaticFallback(err)) {
-      return fallbackAskAssistant(payload.question, payload.lat, payload.lon, payload.name, payload.duration);
+      return fallbackAskAssistant(
+        payload.question,
+        payload.lat,
+        payload.lon,
+        payload.name,
+        payload.duration,
+        payload.language
+      );
     }
     throw err;
   }

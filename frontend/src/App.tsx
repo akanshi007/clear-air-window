@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { AwsStatusBar } from './components/AwsStatusBar';
 import { LocationSearch } from './components/LocationSearch';
 import { Navbar, type ScreenTab } from './components/Navbar';
+import { SnowfallOverlay } from './components/SnowfallOverlay';
 import { ErrorBanner, LoadingSkeleton } from './components/StatusStates';
 import { useAirQualityData } from './hooks/useAirQualityData';
 import { useSavedLocations } from './hooks/useSavedLocations';
@@ -11,6 +12,7 @@ import { DashboardPage } from './pages/DashboardPage';
 import { ExploreMapPage } from './pages/ExploreMapPage';
 import { ForecastPage } from './pages/ForecastPage';
 import type { LocationPoint } from './types/api';
+import type { AppTheme } from './utils/aqiLabels';
 import { formatTimestampReadable } from './utils/formatters';
 
 const DEFAULT_LOCATION: LocationPoint = {
@@ -22,12 +24,13 @@ const DEFAULT_LOCATION: LocationPoint = {
 };
 
 export function App() {
-  const [theme, setTheme] = useState<'dark' | 'light'>(() => {
+  const [theme, setTheme] = useState<AppTheme>(() => {
     try {
       const saved = localStorage.getItem('clear_air_window_theme');
-      return saved === 'dark' ? 'dark' : 'light';
+      if (saved === 'dark' || saved === 'light' || saved === 'christmas') return saved;
+      return 'christmas';
     } catch {
-      return 'light';
+      return 'christmas';
     }
   });
 
@@ -51,85 +54,89 @@ export function App() {
     useAirQualityData(selectedLocation, duration);
 
   return (
-    <div className="flex min-h-screen flex-col bg-[var(--bg-canvas)] text-[var(--text-primary)]">
-      <Navbar
-        activeTab={activeTab}
-        onTabChange={setActiveTab}
-        location={selectedLocation}
-        loading={loading}
-        onRefresh={refresh}
-        theme={theme}
-        onToggleTheme={() => setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'))}
-      />
+    <div className="relative flex min-h-screen flex-col bg-[var(--bg-canvas)] text-[var(--text-primary)]">
+      {theme === 'christmas' && <SnowfallOverlay />}
 
-      <main className="mx-auto w-full max-w-5xl flex-1 space-y-5 px-4 py-5 sm:px-6">
-        <LocationSearch
-          currentLocation={selectedLocation}
-          savedLocations={savedLocations}
-          onSelectLocation={setSelectedLocation}
-          onSaveLocation={saveLocation}
-          onRemoveSaved={removeLocation}
+      <div className="relative z-10 flex min-h-screen flex-col">
+        <Navbar
+          activeTab={activeTab}
+          onTabChange={setActiveTab}
+          location={selectedLocation}
+          loading={loading}
+          onRefresh={refresh}
+          theme={theme}
+          onThemeChange={setTheme}
         />
 
-        {loading && <LoadingSkeleton />}
+        <main className="mx-auto w-full max-w-5xl flex-1 space-y-5 px-4 py-5 sm:px-6">
+          <LocationSearch
+            currentLocation={selectedLocation}
+            savedLocations={savedLocations}
+            onSelectLocation={setSelectedLocation}
+            onSaveLocation={saveLocation}
+            onRemoveSaved={removeLocation}
+          />
 
-        {!loading && error && <ErrorBanner message={error} onRetry={refresh} />}
+          {loading && <LoadingSkeleton />}
 
-        {!loading && !error && (
-          <>
-            {activeTab === 'best-window' && (
-              <BestWindowPage
-                location={selectedLocation}
-                data={recommendations}
-                meta={meta}
-                duration={duration}
-                onDurationChange={setDuration}
-                onViewForecast={() => setActiveTab('forecast')}
-                onOpenChat={() => setActiveTab('chat')}
-              />
-            )}
+          {!loading && error && <ErrorBanner message={error} onRetry={refresh} />}
 
-            {activeTab === 'dashboard' && (
-              <DashboardPage
-                data={airQuality}
-                theme={theme}
-                onOpenBestWindow={() => setActiveTab('best-window')}
-              />
-            )}
+          {!loading && !error && (
+            <>
+              {activeTab === 'best-window' && (
+                <BestWindowPage
+                  location={selectedLocation}
+                  data={recommendations}
+                  meta={meta}
+                  duration={duration}
+                  onDurationChange={setDuration}
+                  onViewForecast={() => setActiveTab('forecast')}
+                  onOpenChat={() => setActiveTab('chat')}
+                />
+              )}
 
-            {activeTab === 'forecast' && (
-              <ForecastPage location={selectedLocation} data={forecast} theme={theme} />
-            )}
+              {activeTab === 'dashboard' && (
+                <DashboardPage
+                  data={airQuality}
+                  theme={theme}
+                  onOpenBestWindow={() => setActiveTab('best-window')}
+                />
+              )}
 
-            {activeTab === 'map' && (
-              <ExploreMapPage
-                currentLocation={selectedLocation}
-                savedLocations={savedLocations}
-                cpcbStations={airQuality?.cpcb_stations ?? []}
-                theme={theme}
-                onSelectLocation={(loc) => {
-                  setSelectedLocation(loc);
-                  setActiveTab('best-window');
-                }}
-              />
-            )}
+              {activeTab === 'forecast' && (
+                <ForecastPage location={selectedLocation} data={forecast} theme={theme} />
+              )}
 
-            {activeTab === 'chat' && (
-              <AiChatPage location={selectedLocation} duration={duration} />
-            )}
-          </>
-        )}
-      </main>
+              {activeTab === 'map' && (
+                <ExploreMapPage
+                  currentLocation={selectedLocation}
+                  savedLocations={savedLocations}
+                  cpcbStations={airQuality?.cpcb_stations ?? []}
+                  theme={theme}
+                  onSelectLocation={(loc) => {
+                    setSelectedLocation(loc);
+                    setActiveTab('best-window');
+                  }}
+                />
+              )}
 
-      <footer className="border-t border-[var(--border-subtle)] bg-[var(--bg-surface)]">
-        <div className="mx-auto flex w-full max-w-5xl flex-wrap items-center justify-between gap-2 px-4 py-3 text-xs text-[var(--text-secondary)] sm:px-6">
-          <span>
-            Clear Air Window · Open-Meteo Forecast
-            {meta ? ` · Updated ${formatTimestampReadable(meta.fetched_at)}` : ''}
-          </span>
-          <AwsStatusBar />
-        </div>
-      </footer>
+              {activeTab === 'chat' && (
+                <AiChatPage location={selectedLocation} duration={duration} />
+              )}
+            </>
+          )}
+        </main>
+
+        <footer className="border-t border-[var(--border-subtle)] bg-[var(--bg-surface)]">
+          <div className="mx-auto flex w-full max-w-5xl flex-wrap items-center justify-between gap-2 px-4 py-3 text-xs text-[var(--text-secondary)] sm:px-6">
+            <span>
+              Clear Air Window{theme === 'christmas' ? ' · Winter Edition' : ''} · Open-Meteo Forecast
+              {meta ? ` · Updated ${formatTimestampReadable(meta.fetched_at)}` : ''}
+            </span>
+            <AwsStatusBar />
+          </div>
+        </footer>
+      </div>
     </div>
   );
 }

@@ -439,7 +439,8 @@ export async function fallbackAskAssistant(
   lat: number,
   lon: number,
   name: string,
-  duration: 1 | 2 | 3
+  duration: 1 | 2 | 3,
+  language: 'auto' | 'en' | 'hi' = 'auto'
 ): Promise<{ data: AssistantResponse; meta: ApiMeta }> {
   const [aq, rec] = await Promise.all([
     fallbackAirQuality(lat, lon, name),
@@ -447,12 +448,20 @@ export async function fallbackAskAssistant(
   ]);
   const top = rec.data.recommendations[0];
   const q = question.toLowerCase();
-  const pm = aq.data.current.pm2_5 !== null ? `${aq.data.current.pm2_5.toFixed(1)} µg/m³` : 'unavailable';
+  const isHindi =
+    language === 'hi' ||
+    (language === 'auto' &&
+      (/[\u0900-\u097F]/.test(question) ||
+        /\b(kya|kab|kaise|kyun|aaj|kal|bahar|hawa|pradushan|saaf|samay|namaste|batao)\b/i.test(q)));
+
+  const pm = aq.data.current.pm2_5 !== null ? `${aq.data.current.pm2_5.toFixed(1)} µg/m³` : 'N/A';
   const aqi = aq.data.current.us_aqi !== null ? Math.round(aq.data.current.us_aqi) : 'N/A';
-  const wind = aq.data.weather.wind_speed_10m !== null ? `${aq.data.weather.wind_speed_10m.toFixed(1)} km/h` : 'unavailable';
+  const wind = aq.data.weather.wind_speed_10m !== null ? `${aq.data.weather.wind_speed_10m.toFixed(1)} km/h` : 'N/A';
 
   let answer: string;
-  if (/why|wind|high|pollut/.test(q)) {
+  if (isHindi) {
+    answer = `${name} में अभी PM2.5 स्तर ${pm} और US AQI ${aqi} है।${top ? ` बाहर जाने के लिए सबसे साफ ${duration} घंटे का समय ${top.start.slice(11, 16)} से ${top.end.slice(11, 16)} (${top.average_pm25.toFixed(1)} µg/m³) है।` : ''}`;
+  } else if (/why|wind|high|pollut/.test(q)) {
     answer = `${name} currently has PM2.5 at ${pm} (US AQI ${aqi}) with wind speed at ${wind}. ${top ? `The cleanest ${duration}-hour window today is ${top.start.slice(11, 16)} to ${top.end.slice(11, 16)} (${top.average_pm25.toFixed(1)} µg/m³).` : ''}`;
   } else if (/walk|run|out|best|when|window/.test(q) && top) {
     answer = `For a ${duration}-hour outing in ${name}, the cleanest window is ${top.start.slice(11, 16)} to ${top.end.slice(11, 16)} with an average PM2.5 of ${top.average_pm25.toFixed(1)} µg/m³.`;
@@ -462,13 +471,16 @@ export async function fallbackAskAssistant(
   return {
     data: {
       answer,
+      language: isHindi ? 'hi' : 'en',
       provider: 'grounded-local-engine',
-      model_id: 'browser-fallback-v1',
+      model_id: 'browser-fallback-v2',
       grounded_facts: [
-        `Current PM2.5: ${aq.data.current.pm2_5?.toFixed(1) ?? 'N/A'} µg/m³`,
-        `Wind: ${aq.data.weather.wind_speed_10m?.toFixed(1) ?? 'N/A'} km/h`,
+        `Current PM2.5: ${pm}`,
+        `Wind: ${wind}`,
       ],
-      disclaimer: 'Grounded strictly on live Open-Meteo model readings; not medical advice.',
+      disclaimer: isHindi
+        ? 'लाइव Open-Meteo मॉडल डेटा पर आधारित; चिकित्सीय सलाह नहीं।'
+        : 'Grounded strictly on live Open-Meteo model readings; not medical advice.',
     },
     meta: staticMeta(),
   };

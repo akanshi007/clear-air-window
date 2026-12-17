@@ -34,6 +34,7 @@ interface SpeechRecognitionLike extends EventTarget {
 }
 
 type SpeechRecognitionCtor = new () => SpeechRecognitionLike;
+type ChatLanguagePref = 'auto' | 'en' | 'hi';
 
 function getSpeechRecognitionCtor(): SpeechRecognitionCtor | null {
   if (typeof window === 'undefined') return null;
@@ -48,6 +49,7 @@ interface ChatMessage {
   id: string;
   role: 'user' | 'assistant';
   text: string;
+  language?: 'en' | 'hi';
   viaVoice?: boolean;
 }
 
@@ -56,20 +58,30 @@ interface AiChatPageProps {
   duration: 1 | 2 | 3;
 }
 
-const QUICK_QUESTIONS = [
+const QUICK_QUESTIONS_EN = [
   'When is the cleanest time to go out today?',
   'Is the air okay for a walk right now?',
   'Why is pollution at this level today?',
-  'How will air quality change over the next 24 hours?',
+  'How will air quality change over 24 hours?',
+];
+
+const QUICK_QUESTIONS_HI = [
+  'आज बाहर टहलने के लिए सबसे साफ समय कब है?',
+  'क्या अभी हवा की स्थिति बाहर जाने लायक है?',
+  'आज प्रदूषण ज्यादा क्यों है?',
+  'अगले 24 घंटे में हवा कैसी रहेगी?',
 ];
 
 export function AiChatPage({ location, duration }: AiChatPageProps) {
   const inputId = useId();
+  const [chatLang, setChatLang] = useState<ChatLanguagePref>('auto');
+  const [lastDetectedLang, setLastDetectedLang] = useState<'en' | 'hi'>('en');
   const [messages, setMessages] = useState<ChatMessage[]>([
     {
       id: 'welcome',
       role: 'assistant',
-      text: `Hi! Ask me anything about the air quality in ${location.name}. Type a message for a text reply, or tap Speak to ask by voice and I will answer out loud.`,
+      language: 'en',
+      text: `Hi! Ask me anything about ${location.name}'s air quality in English or Hindi (हिंदी). Type for a text reply, or tap Speak to ask by voice and hear the answer out loud.`,
     },
   ]);
   const [input, setInput] = useState('');
@@ -88,7 +100,11 @@ export function AiChatPage({ location, duration }: AiChatPageProps) {
       {
         id: `welcome-${location.name}`,
         role: 'assistant',
-        text: `Hi! Ask me anything about the air quality in ${location.name}. Type a message for a text reply, or tap Speak to ask by voice and I will answer out loud.`,
+        language: chatLang === 'hi' ? 'hi' : 'en',
+        text:
+          chatLang === 'hi'
+            ? `नमस्ते! ${location.name} की हवा के बारे में हिंदी या अंग्रेजी में पूछें। लिखकर पूछने पर टेक्स्ट में जवाब मिलेगा, और बोलकर पूछने पर आवाज़ में भी उत्तर मिलेगा।`
+            : `Hi! Ask me anything about ${location.name}'s air quality in English or Hindi (हिंदी). Type for a text reply, or tap Speak to ask by voice and hear the answer out loud.`,
       },
     ]);
     stopSpeaking();
@@ -114,12 +130,24 @@ export function AiChatPage({ location, duration }: AiChatPageProps) {
     setIsSpeaking(false);
   }
 
-  function speakText(text: string) {
+  function speakText(text: string, langHint?: 'en' | 'hi') {
     if (!ttsSupported) return;
     window.speechSynthesis.cancel();
+
+    const isHindi = langHint === 'hi' || /[\u0900-\u097F]/.test(text);
+    const targetBcp47 = isHindi ? 'hi-IN' : 'en-IN';
     const utterance = new SpeechSynthesisUtterance(text);
-    utterance.lang = 'en-IN';
+    utterance.lang = targetBcp47;
     utterance.rate = 1;
+
+    const voices = window.speechSynthesis.getVoices();
+    const matchedVoice =
+      voices.find((v) => v.lang.toLowerCase() === targetBcp47.toLowerCase()) ||
+      voices.find((v) => v.lang.toLowerCase().startsWith(isHindi ? 'hi' : 'en'));
+    if (matchedVoice) {
+      utterance.voice = matchedVoice;
+    }
+
     utterance.onstart = () => setIsSpeaking(true);
     utterance.onend = () => setIsSpeaking(false);
     utterance.onerror = () => setIsSpeaking(false);
@@ -158,21 +186,25 @@ export function AiChatPage({ location, duration }: AiChatPageProps) {
         name: location.name,
         duration,
         history,
+        language: chatLang,
       });
 
       const replyText = res.data.answer;
+      const replyLang = res.data.language || (/[\u0900-\u097F]/.test(replyText) ? 'hi' : 'en');
+      setLastDetectedLang(replyLang);
+
       setMessages((prev) => [
         ...prev,
         {
           id: `assistant-${Date.now()}`,
           role: 'assistant',
+          language: replyLang,
           text: replyText,
         },
       ]);
 
-      // Reply in speech when the user asked by speaking
       if (viaVoice) {
-        speakText(replyText);
+        speakText(replyText, replyLang);
       }
     } catch (err) {
       const errMsg = err instanceof Error ? err.message : 'Sorry, I could not answer right now.';
@@ -181,10 +213,11 @@ export function AiChatPage({ location, duration }: AiChatPageProps) {
         {
           id: `err-${Date.now()}`,
           role: 'assistant',
+          language: 'en',
           text: errMsg,
         },
       ]);
-      if (viaVoice) speakText(errMsg);
+      if (viaVoice) speakText(errMsg, 'en');
     } finally {
       setLoading(false);
     }
@@ -206,8 +239,11 @@ export function AiChatPage({ location, duration }: AiChatPageProps) {
     stopSpeaking();
     setVoiceNote(null);
 
+    const activeSpeechLang =
+      chatLang === 'hi' || (chatLang === 'auto' && lastDetectedLang === 'hi') ? 'hi-IN' : 'en-IN';
+
     const recognition = new Ctor();
-    recognition.lang = 'en-IN';
+    recognition.lang = activeSpeechLang;
     recognition.interimResults = false;
     recognition.maxAlternatives = 1;
     recognition.continuous = false;
@@ -240,31 +276,62 @@ export function AiChatPage({ location, duration }: AiChatPageProps) {
     recognition.start();
   }
 
+  const starterPrompts = chatLang === 'hi' ? QUICK_QUESTIONS_HI : QUICK_QUESTIONS_EN;
+
   return (
     <section
-      aria-label="AI Air Quality Chat"
+      aria-label="Multilingual AI Air Quality Chat"
       className="mx-auto flex max-w-3xl flex-col rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)]"
     >
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border-subtle)] px-5 py-3.5">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--border-subtle)] px-5 py-3.5">
         <div>
           <h2 className="text-base font-semibold text-[var(--text-primary)]">
             Ask AI · {location.name}
           </h2>
           <p className="text-xs text-[var(--text-secondary)]">
-            Type for a text answer, or tap Speak for a voice reply
+            English &amp; हिंदी · Type for text, Speak for voice reply
           </p>
         </div>
 
-        {isSpeaking && (
-          <button
-            type="button"
-            onClick={stopSpeaking}
-            className="inline-flex items-center gap-1.5 rounded-full border border-[var(--accent-border)] bg-[var(--accent-soft)] px-3 py-1 text-xs font-medium text-[var(--accent)]"
+        <div className="flex items-center gap-2">
+          <div
+            className="inline-flex rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface-alt)] p-0.5 text-xs"
+            role="group"
+            aria-label="Chat language"
           >
-            <VolumeX className="h-3.5 w-3.5" aria-hidden="true" />
-            Stop speaking
-          </button>
-        )}
+            {(
+              [
+                { id: 'auto', label: 'Auto' },
+                { id: 'en', label: 'English' },
+                { id: 'hi', label: 'हिंदी' },
+              ] as const
+            ).map((opt) => (
+              <button
+                key={opt.id}
+                type="button"
+                onClick={() => setChatLang(opt.id)}
+                className={`rounded-md px-2.5 py-1 font-medium transition ${
+                  chatLang === opt.id
+                    ? 'bg-[var(--accent)] text-[var(--accent-ink)]'
+                    : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                }`}
+              >
+                {opt.label}
+              </button>
+            ))}
+          </div>
+
+          {isSpeaking && (
+            <button
+              type="button"
+              onClick={stopSpeaking}
+              className="inline-flex items-center gap-1 rounded-full border border-[var(--accent-border)] bg-[var(--accent-soft)] px-3 py-1 text-xs font-medium text-[var(--accent)]"
+            >
+              <VolumeX className="h-3.5 w-3.5" aria-hidden="true" />
+              Stop
+            </button>
+          )}
+        </div>
       </div>
 
       <div className="max-h-[420px] min-h-[280px] space-y-3 overflow-y-auto p-5">
@@ -287,11 +354,11 @@ export function AiChatPage({ location, duration }: AiChatPageProps) {
               {msg.role === 'assistant' && ttsSupported && !msg.id.startsWith('welcome') && (
                 <button
                   type="button"
-                  onClick={() => (isSpeaking ? stopSpeaking() : speakText(msg.text))}
+                  onClick={() => (isSpeaking ? stopSpeaking() : speakText(msg.text, msg.language))}
                   className="mt-1.5 inline-flex items-center gap-1 text-xs font-medium text-[var(--accent)] hover:underline"
                 >
                   <Volume2 className="h-3.5 w-3.5" aria-hidden="true" />
-                  Listen
+                  {msg.language === 'hi' ? 'सुनें' : 'Listen'}
                 </button>
               )}
             </div>
@@ -301,7 +368,7 @@ export function AiChatPage({ location, duration }: AiChatPageProps) {
         {loading && (
           <div className="flex justify-start">
             <div className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface-alt)] px-4 py-2.5 text-sm text-[var(--text-secondary)]">
-              Checking live forecast...
+              {chatLang === 'hi' ? 'ताज़ा डेटा देख रहे हैं...' : 'Checking live forecast...'}
             </div>
           </div>
         )}
@@ -310,7 +377,7 @@ export function AiChatPage({ location, duration }: AiChatPageProps) {
 
       <div className="border-t border-[var(--border-subtle)] px-5 py-3">
         <div className="mb-3 flex flex-wrap gap-1.5">
-          {QUICK_QUESTIONS.map((q) => (
+          {starterPrompts.map((q) => (
             <button
               key={q}
               type="button"
@@ -337,14 +404,22 @@ export function AiChatPage({ location, duration }: AiChatPageProps) {
           className="flex items-center gap-2"
         >
           <label htmlFor={inputId} className="sr-only">
-            Type your air quality question
+            Type your question in English or Hindi
           </label>
           <input
             id={inputId}
             type="text"
             value={input}
             onChange={(e) => setInput(e.target.value)}
-            placeholder={isListening ? 'Listening... please speak' : 'Type a question...'}
+            placeholder={
+              isListening
+                ? chatLang === 'hi'
+                  ? 'सुन रहे हैं... बोलिए'
+                  : 'Listening... please speak'
+                : chatLang === 'hi'
+                  ? 'हिंदी या अंग्रेजी में सवाल लिखें...'
+                  : 'Ask in English or Hindi...'
+            }
             className="h-10 flex-1 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface-alt)] px-3.5 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--accent)] focus:outline-none"
           />
 
@@ -353,7 +428,11 @@ export function AiChatPage({ location, duration }: AiChatPageProps) {
             onClick={handleToggleListening}
             disabled={loading}
             aria-label={isListening ? 'Stop voice recording' : 'Ask by speaking'}
-            title={speechSupported ? 'Ask by voice (replies in text & speech)' : 'Voice input not supported in this browser'}
+            title={
+              speechSupported
+                ? 'Ask by voice (select हिंदी for Hindi speech recognition)'
+                : 'Voice input not supported in this browser'
+            }
             className={`inline-flex h-10 items-center gap-1.5 rounded-lg border px-3 text-xs font-medium transition ${
               isListening
                 ? 'border-[var(--high-border)] bg-[var(--high-bg)] text-[var(--high-text)]'
@@ -361,7 +440,7 @@ export function AiChatPage({ location, duration }: AiChatPageProps) {
             }`}
           >
             {isListening ? <MicOff className="h-4 w-4" /> : <Mic className="h-4 w-4 text-[var(--accent)]" />}
-            <span>{isListening ? 'Listening...' : 'Speak'}</span>
+            <span>{isListening ? 'Listening...' : chatLang === 'hi' ? 'बोलें' : 'Speak'}</span>
           </button>
 
           <button
@@ -371,7 +450,7 @@ export function AiChatPage({ location, duration }: AiChatPageProps) {
             className="inline-flex h-10 items-center gap-1.5 rounded-lg bg-[var(--accent)] px-4 text-xs font-semibold text-[var(--accent-ink)] hover:bg-[var(--accent-hover)] disabled:opacity-50"
           >
             <Send className="h-3.5 w-3.5" aria-hidden="true" />
-            <span>Send</span>
+            <span>{chatLang === 'hi' ? 'भेजें' : 'Send'}</span>
           </button>
         </form>
       </div>

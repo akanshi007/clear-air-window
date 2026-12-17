@@ -1,5 +1,6 @@
-import { MessageCircle, Moon, RefreshCw, Sun } from 'lucide-react';
+import { MessageCircle, Moon, RefreshCw, Snowflake, Sun } from 'lucide-react';
 import type { LocationPoint } from '../types/api';
+import type { AppTheme } from '../utils/aqiLabels';
 
 export type ScreenTab = 'best-window' | 'dashboard' | 'forecast' | 'map' | 'chat';
 
@@ -9,8 +10,8 @@ interface NavbarProps {
   location: LocationPoint;
   loading: boolean;
   onRefresh: () => void;
-  theme: 'dark' | 'light';
-  onToggleTheme: () => void;
+  theme: AppTheme;
+  onThemeChange: (theme: AppTheme) => void;
 }
 
 const NAV_ITEMS: Array<{ id: ScreenTab; label: string }> = [
@@ -28,8 +29,51 @@ export function Navbar({
   loading,
   onRefresh,
   theme,
-  onToggleTheme,
+  onThemeChange,
 }: NavbarProps) {
+  function renderThemeControls() {
+    const isFestive = theme === 'christmas';
+    return (
+      <div className="flex items-center gap-1.5">
+        <button
+          type="button"
+          onClick={() => onThemeChange(isFestive ? 'light' : 'christmas')}
+          aria-pressed={isFestive}
+          aria-label="Toggle Winter Christmas theme"
+          title="Winter / Christmas Mode"
+          className={`inline-flex h-8 items-center gap-1 rounded-md border px-2.5 text-xs font-medium transition ${
+            isFestive
+              ? 'border-[var(--accent-border)] bg-[var(--accent-soft)] text-[var(--accent)]'
+              : 'border-[var(--border-subtle)] bg-[var(--bg-surface-alt)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+          }`}
+        >
+          <Snowflake className="h-3.5 w-3.5" aria-hidden="true" />
+          <span className="hidden sm:inline">Winter</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => onThemeChange(theme === 'dark' ? 'light' : 'dark')}
+          aria-label={`Switch to ${theme === 'dark' ? 'light' : 'dark'} mode`}
+          className="inline-flex h-8 w-8 items-center justify-center rounded-md border border-[var(--border-subtle)] bg-[var(--bg-surface-alt)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+        >
+          {theme === 'dark' ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
+        </button>
+
+        <button
+          type="button"
+          onClick={onRefresh}
+          disabled={loading}
+          aria-label="Refresh air quality data"
+          className="inline-flex h-8 items-center gap-1.5 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-surface-alt)] px-2.5 text-xs font-medium text-[var(--text-primary)] hover:bg-[var(--bg-surface-soft)] disabled:opacity-50"
+        >
+          <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} />
+          <span className="hidden sm:inline">Refresh</span>
+        </button>
+      </div>
+    );
+  }
+
   return (
     <header className="sticky top-0 z-30 border-b border-[var(--border-subtle)] bg-[var(--bg-surface)]">
       <div className="mx-auto flex max-w-5xl flex-col gap-2 px-4 pt-3 sm:px-6 lg:flex-row lg:items-center lg:justify-between lg:py-0">
@@ -38,31 +82,10 @@ export function Navbar({
             <h1 className="text-base font-semibold text-[var(--text-primary)] sm:text-lg">
               Clear Air Window
             </h1>
-            <span className="text-xs text-[var(--text-secondary)]">
-              {location.name}
-            </span>
+            <span className="text-xs text-[var(--text-secondary)]">{location.name}</span>
           </div>
 
-          <div className="flex items-center gap-2 lg:hidden">
-            <button
-              type="button"
-              onClick={onToggleTheme}
-              aria-label={`Switch to ${theme === 'dark' ? 'light' : 'dark'} mode`}
-              className="inline-flex h-8 w-8 items-center justify-center rounded-md border border-[var(--border-subtle)] bg-[var(--bg-surface-alt)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
-            >
-              {theme === 'dark' ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
-            </button>
-            <button
-              type="button"
-              onClick={onRefresh}
-              disabled={loading}
-              aria-label="Refresh air quality data"
-              className="inline-flex h-8 items-center gap-1.5 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-surface-alt)] px-2.5 text-xs font-medium text-[var(--text-primary)] hover:bg-[var(--bg-surface-soft)] disabled:opacity-50"
-            >
-              <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} />
-              <span>Refresh</span>
-            </button>
-          </div>
+          <div className="lg:hidden">{renderThemeControls()}</div>
         </div>
 
         <div className="flex items-center justify-between gap-4">
@@ -88,26 +111,7 @@ export function Navbar({
             })}
           </nav>
 
-          <div className="hidden items-center gap-2 lg:inline-flex">
-            <button
-              type="button"
-              onClick={onToggleTheme}
-              aria-label={`Switch to ${theme === 'dark' ? 'light' : 'dark'} mode`}
-              className="inline-flex h-8 w-8 items-center justify-center rounded-md border border-[var(--border-subtle)] bg-[var(--bg-surface-alt)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
-            >
-              {theme === 'dark' ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
-            </button>
-            <button
-              type="button"
-              onClick={onRefresh}
-              disabled={loading}
-              aria-label="Refresh air quality data"
-              className="inline-flex h-8 items-center gap-1.5 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-surface-alt)] px-3 text-xs font-medium text-[var(--text-primary)] hover:bg-[var(--bg-surface-soft)] disabled:opacity-50"
-            >
-              <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} />
-              <span>Refresh</span>
-            </button>
-          </div>
+          <div className="hidden lg:inline-flex">{renderThemeControls()}</div>
         </div>
       </div>
     </header>

@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { BellRing, ChevronDown, ChevronUp } from 'lucide-react';
 import type { AirQualityResponseData } from '../types/api';
-import { describePm25Relative, getAqiBadgeStyle } from '../utils/aqiLabels';
+import { type AppTheme, describePm25Relative, getAqiBadgeStyle } from '../utils/aqiLabels';
 import { formatMetric, formatTimestampReadable } from '../utils/formatters';
 import { AwsAlertsPanel } from '../components/AwsAlertsPanel';
 import { PollutantCard } from '../components/PollutantCard';
@@ -9,7 +9,7 @@ import { EmptyState } from '../components/StatusStates';
 
 interface DashboardPageProps {
   data: AirQualityResponseData | null;
-  theme: 'dark' | 'light';
+  theme: AppTheme;
   onOpenBestWindow: () => void;
 }
 

@@ -155,6 +155,7 @@ export interface AlertEvaluationItem {
 
 export interface AssistantResponse {
   answer: string;
+  language: 'en' | 'hi';
   provider: 'amazon-bedrock' | 'grounded-local-engine';
   model_id: string;
   grounded_facts: string[];

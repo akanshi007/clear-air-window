@@ -1,5 +1,9 @@
 import type { APIGatewayProxyEvent, APIGatewayProxyResult } from 'aws-lambda';
-import { askPollutionAssistant, type ChatTurn } from '../../shared/aws/bedrockAssistant.js';
+import {
+  askPollutionAssistant,
+  type AssistantLanguage,
+  type ChatTurn,
+} from '../../shared/aws/bedrockAssistant.js';
 import { recordMetric } from '../../shared/aws/cloudwatchMetrics.js';
 import { generateRecommendations } from '../../shared/engine/recommendationEngine.js';
 import { analyzeHourlyTrends } from '../../shared/engine/trendAnalysis.js';
@@ -61,6 +65,11 @@ export async function handler(event: APIGatewayProxyEvent): Promise<APIGatewayPr
           .slice(-6)
       : [];
 
+    const language: AssistantLanguage =
+      body.language === 'hi' || body.language === 'en' || body.language === 'auto'
+        ? body.language
+        : 'auto';
+
     const answer = await askPollutionAssistant({
       question,
       locationName,
@@ -68,6 +77,7 @@ export async function handler(event: APIGatewayProxyEvent): Promise<APIGatewayPr
       recommendations,
       trendInsight,
       history,
+      language,
     });
 
     return okResponse(answer, {

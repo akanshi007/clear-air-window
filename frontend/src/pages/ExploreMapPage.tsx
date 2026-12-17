@@ -7,7 +7,7 @@ import type {
   LocationPoint,
   SavedLocation,
 } from '../types/api';
-import { getAqiBadgeStyle } from '../utils/aqiLabels';
+import { type AppTheme, getAqiBadgeStyle } from '../utils/aqiLabels';
 import { formatTimestampReadable } from '../utils/formatters';
 import { ErrorBanner, LoadingSkeleton } from '../components/StatusStates';
 
@@ -15,7 +15,7 @@ interface ExploreMapPageProps {
   currentLocation: LocationPoint;
   savedLocations: SavedLocation[];
   cpcbStations: CpcbStationReading[];
-  theme: 'dark' | 'light';
+  theme: AppTheme;
   onSelectLocation: (loc: LocationPoint) => void;
 }
 

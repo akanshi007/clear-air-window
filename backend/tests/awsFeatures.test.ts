@@ -169,7 +169,29 @@ test('grounded pollution assistant answers strictly from live context', async ()
   });
 
   assert.equal(response.provider, 'grounded-local-engine');
+  assert.equal(response.language, 'en');
   assert.match(response.answer, /2:00 PM to 4:00 PM/);
   assert.match(response.answer, /28\.0/);
   assert.match(response.disclaimer, /not medical advice/i);
+
+  const hindiResponse = await askPollutionAssistant({
+    question: 'आज बाहर टहलने के लिए सबसे साफ समय कब है?',
+    locationName: 'Kolkata',
+    bundle,
+    recommendations,
+    trendInsight: {
+      direction: 'Falling',
+      change_percent: -18,
+      peak_hour: '2026-12-17T08:00',
+      peak_pm25: 62,
+      lowest_hour: '2026-12-17T15:00',
+      lowest_pm25: 26,
+      spike_hours: [],
+      summary: 'PM2.5 is projected to ease across the day.',
+    },
+  });
+
+  assert.equal(hindiResponse.language, 'hi');
+  assert.match(hindiResponse.answer, /[\u0900-\u097F]/);
+  assert.match(hindiResponse.answer, /2:00 PM से 4:00 PM/);
 });
