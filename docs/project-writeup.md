@@ -18,5 +18,5 @@
 10. **Recommendation Algorithm:** Filters upcoming local hours (next 24h), generates sliding 1h/2h/3h windows, excludes incomplete (`null`) windows, ranks by lowest average PM2.5 (tie-breaking on PM10 and start time), selects 3 diverse non-overlapping windows where possible, and explains results relative to the 24h baseline average.
 11. **Implementation Details:** Built cleanly in TypeScript end-to-end with unit tests (`node --test` via `tsx`) for window ranking, null exclusion, diversity selection, statistical trend/spike detection, preferences/alerts/assistant handlers, and coordinate validation.
 12. **Future Improvements:** Expanded CPCB station coverage with verified API keys, Amazon Cognito authenticated user profiles, and multi-language voice/UI guidance.
-13. **GitHub Link:** `https://github.com/akanshi007/clear-air-window`
+13. **GitHub Link:** `https://github.com/hiteshkumar8788-del/clear-air-window`
 14. **Demo Video Link:** `<Add your 3-minute YouTube/Loom demo video URL here>`
