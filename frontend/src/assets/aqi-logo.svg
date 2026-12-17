@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" fill="none">
+  <defs>
+    <linearGradient id="aqi-bg" x1="8" y1="6" x2="120" y2="122" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#0A1F21" />
+      <stop offset="55%" stop-color="#0F2D36" />
+      <stop offset="100%" stop-color="#0B2229" />
+    </linearGradient>
+    <linearGradient id="aqi-teal" x1="9" y1="64" x2="119" y2="64" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#06966C" />
+      <stop offset="52%" stop-color="#0DA89C" />
+      <stop offset="100%" stop-color="#14C9CC" />
+    </linearGradient>
+  </defs>
+
+  <rect x="2" y="2" width="124" height="124" rx="26" fill="url(#aqi-bg)" />
+  <rect x="2.75" y="2.75" width="122.5" height="122.5" rx="25.25" stroke="#1E4D54" stroke-opacity="0.55" stroke-width="1.5" />
+
+  <g fill="url(#aqi-teal)">
+    <!-- Letter A with flat cap and curved swoosh crossbar -->
+    <path d="M 26 33 L 9 95 L 18.5 95 L 30 48 L 41.5 95 L 51 95 L 34 33 Z" />
+    <path d="M 21 68 Q 28.5 64 33.2 66.2 L 34.6 74.8 Q 28.5 72 19 76.8 Z" />
+
+    <!-- Letter Q with split ring and flowing curved wave tail -->
+    <path d="M 82.4 90.9 A 26 27.5 0 1 1 100.4 76 L 91.8 71.9 A 16.5 18 0 1 0 80.4 81.6 Z" />
+    <path d="M 66 71 Q 78 66 89 79 Q 96 88 106 93 Q 95 96 85.5 85 Q 77.5 74.5 66 71 Z" />
+
+    <!-- Letter I -->
+    <rect x="109" y="35" width="9.5" height="58" rx="1" />
+  </g>
+</svg>

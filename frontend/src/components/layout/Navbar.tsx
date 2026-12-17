@@ -11,9 +11,9 @@ import {
   RefreshCw,
   Settings,
   User,
-  Wind,
   X,
 } from 'lucide-react';
+import aqiLogoUrl from '../../assets/aqi-logo.svg';
 import { useAppContext } from '../../contexts/AppContext';
 import { ThemeToggle } from './ThemeToggle';
 
@@ -55,9 +55,14 @@ export function Navbar() {
             to="/"
             className="flex min-w-0 items-center gap-2 text-[var(--text-primary)] sm:gap-2.5"
           >
-            <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] bg-[#101D2B] text-[#A8E6CF]">
-              <Wind className="h-4 w-4" aria-hidden="true" />
-            </span>
+            <img
+              src={aqiLogoUrl}
+              alt=""
+              aria-hidden="true"
+              width={36}
+              height={36}
+              className="h-9 w-9 shrink-0 rounded-[10px] shadow-sm"
+            />
             <span className="min-w-0">
               <span className="block truncate text-sm font-bold tracking-tight sm:text-base">
                 Clear Air Window
