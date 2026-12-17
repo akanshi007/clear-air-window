@@ -47,6 +47,28 @@ function adaptLambda(lambdaFn: (event: APIGatewayProxyEvent) => Promise<APIGatew
   };
 }
 
+app.get('/', (_req, res) => {
+  res.json({
+    success: true,
+    service: 'Clear Air Window Local Backend Dev Server',
+    frontend_url: 'http://localhost:5173',
+    cache_mode: getCacheStore().mode,
+    endpoints: [
+      'GET /api/health',
+      'GET /api/air-quality?lat=22.57&lon=88.36&name=Kolkata',
+      'GET /api/forecast?lat=22.57&lon=88.36&hours=24',
+      'GET /api/history?lat=22.57&lon=88.36&days=7',
+      'GET /api/recommendations?lat=22.57&lon=88.36&duration=2',
+      'GET /api/locations/search?q=Kolkata',
+      'GET /api/locations/compare',
+      'GET|POST /api/preferences',
+      'GET|POST|DELETE /api/alerts',
+      'POST /api/alerts/evaluate',
+      'POST /api/assistant',
+    ],
+  });
+});
+
 app.get('/api/health', adaptLambda(getHealth));
 app.get('/api/air-quality', adaptLambda(getAirQuality));
 app.get('/api/forecast', adaptLambda(getForecast));
