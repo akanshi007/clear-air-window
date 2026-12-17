@@ -24,7 +24,6 @@ export function AwsAlertsPanel({ location, defaultThreshold }: AwsAlertsPanelPro
   const destinationId = useId();
 
   const [alerts, setAlerts] = useState<AlertRule[]>([]);
-  const [storageMode, setStorageMode] = useState<string>('memory');
   const [snsConfigured, setSnsConfigured] = useState(false);
   const [pollutant, setPollutant] = useState<AlertPollutant>('pm2_5');
   const [threshold, setThreshold] = useState<number>(defaultThreshold);
@@ -46,7 +45,6 @@ export function AwsAlertsPanel({ location, defaultThreshold }: AwsAlertsPanelPro
     try {
       const res = await fetchAlerts();
       setAlerts(res.alerts);
-      setStorageMode(res.storage_mode);
       setSnsConfigured(res.sns_configured);
     } catch {
       // ignore initial error
@@ -67,7 +65,6 @@ export function AwsAlertsPanel({ location, defaultThreshold }: AwsAlertsPanelPro
         notification_destination: destination.trim() || 'in-app',
       });
       setAlerts((prev) => [res.alert, ...prev]);
-      setStorageMode(res.storage_mode);
       if (res.initial_evaluation) {
         setEvaluations([res.initial_evaluation]);
       }
@@ -108,17 +105,16 @@ export function AwsAlertsPanel({ location, defaultThreshold }: AwsAlertsPanelPro
 
   return (
     <section
-      aria-label="AWS SNS and DynamoDB alert rules"
-      className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5"
+      aria-label="Pollution threshold alerts"
+      className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5"
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
           <h3 className="text-sm font-semibold text-[var(--text-primary)]">
-            Threshold Alert Rules (Amazon SNS &amp; DynamoDB)
+            Air Quality Alerts · {location.name}
           </h3>
           <p className="mt-0.5 text-xs text-[var(--text-secondary)]">
-            Store alert thresholds and evaluate live readings for {location.name}. Storage: {storageMode} · SNS:{' '}
-            {snsConfigured ? 'Connected' : 'SNS-Ready (Local Mode)'}
+            Get notified when pollution crosses your limit ({snsConfigured ? 'Amazon SNS active' : 'SNS-ready'}).
           </p>
         </div>
 
@@ -126,10 +122,10 @@ export function AwsAlertsPanel({ location, defaultThreshold }: AwsAlertsPanelPro
           type="button"
           onClick={handleEvaluateAll}
           disabled={evaluating || alerts.length === 0}
-          className="inline-flex h-8 items-center gap-1.5 rounded-md border border-[var(--border-strong)] bg-[var(--bg-surface-alt)] px-3 text-xs font-medium text-[var(--text-primary)] hover:bg-[var(--bg-surface-soft)] disabled:opacity-50"
+          className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface-alt)] px-3 text-xs font-medium text-[var(--text-primary)] hover:bg-[var(--bg-surface-soft)] disabled:opacity-50"
         >
           <Play className="h-3.5 w-3.5 text-[var(--accent)]" aria-hidden="true" />
-          {evaluating ? 'Checking...' : 'Evaluate Rules'}
+          {evaluating ? 'Checking...' : 'Check Now'}
         </button>
       </div>
 

@@ -1,5 +1,5 @@
 import type { APIGatewayProxyEvent, APIGatewayProxyResult } from 'aws-lambda';
-import { askPollutionAssistant } from '../../shared/aws/bedrockAssistant.js';
+import { askPollutionAssistant, type ChatTurn } from '../../shared/aws/bedrockAssistant.js';
 import { recordMetric } from '../../shared/aws/cloudwatchMetrics.js';
 import { generateRecommendations } from '../../shared/engine/recommendationEngine.js';
 import { analyzeHourlyTrends } from '../../shared/engine/trendAnalysis.js';
@@ -49,12 +49,25 @@ export async function handler(event: APIGatewayProxyEvent): Promise<APIGatewayPr
 
     await recordMetric('AssistantQueries');
 
+    const history: ChatTurn[] = Array.isArray(body.history)
+      ? body.history
+          .filter(
+            (item): item is ChatTurn =>
+              Boolean(item) &&
+              typeof item === 'object' &&
+              (item.role === 'user' || item.role === 'assistant') &&
+              typeof item.text === 'string'
+          )
+          .slice(-6)
+      : [];
+
     const answer = await askPollutionAssistant({
       question,
       locationName,
       bundle,
       recommendations,
       trendInsight,
+      history,
     });
 
     return okResponse(answer, {

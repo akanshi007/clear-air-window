@@ -167,58 +167,52 @@ export function ExploreMapPage({
 
   return (
     <div className="grid items-start gap-5 lg:grid-cols-12">
-      <section className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 lg:col-span-6">
-        <div className="mb-3.5 flex flex-wrap items-baseline justify-between gap-2">
-          <div>
-            <h2 className="text-base font-semibold text-[var(--text-primary)]">
-              Local Area — {currentLocation.name}
-            </h2>
-            <p className="mt-0.5 text-xs text-[var(--text-secondary)]">
-              Zoomed to {currentLocation.admin1 ? `${currentLocation.admin1}, ` : ''}India
-            </p>
-          </div>
-          <span className="text-[11px] text-[var(--text-secondary)]">
-            CPCB: {cpcbStations.length > 0 ? cpcbStations.length : 'Optional (unconfigured)'}
-          </span>
+      <section className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 lg:col-span-6">
+        <div className="mb-3 flex items-baseline justify-between gap-2">
+          <h2 className="text-base font-semibold text-[var(--text-primary)]">
+            Map · {currentLocation.name}
+          </h2>
+          {cpcbStations.length > 0 && (
+            <span className="text-xs text-[var(--text-secondary)]">
+              {cpcbStations.length} CPCB station(s)
+            </span>
+          )}
         </div>
 
         <div
           ref={mapContainerRef}
-          className="h-80 w-full overflow-hidden rounded-md border border-[var(--border-strong)] lg:h-[380px]"
-          aria-label="Focused local area air quality map"
+          className="h-80 w-full overflow-hidden rounded-lg border border-[var(--border-subtle)] lg:h-[380px]"
+          aria-label="Local air quality map"
         />
       </section>
 
-      <section className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 lg:col-span-6">
+      <section className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 lg:col-span-6">
         <div className="mb-3.5 flex flex-wrap items-center justify-between gap-2">
-          <div>
-            <h3 id="comparison-table-heading" className="text-base font-semibold text-[var(--text-primary)]">
-              {compareMode === 'local' ? 'Nearby & State Comparison' : 'Major Indian Cities Comparison'}
-            </h3>
-            <span className="text-[11px] text-[var(--text-secondary)]">Open-Meteo Model</span>
-          </div>
-          <div className="inline-flex rounded-md border border-[var(--border-strong)] bg-[var(--bg-surface-alt)] p-0.5 text-xs">
+          <h3 id="comparison-table-heading" className="text-base font-semibold text-[var(--text-primary)]">
+            {compareMode === 'local' ? 'Nearby Comparison' : 'Indian Cities'}
+          </h3>
+          <div className="inline-flex rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface-alt)] p-0.5 text-xs">
             <button
               type="button"
               onClick={() => setCompareMode('local')}
-              className={`rounded px-2.5 py-1 font-medium ${
+              className={`rounded-md px-2.5 py-1 font-medium ${
                 compareMode === 'local'
                   ? 'bg-[var(--accent)] text-[var(--accent-ink)]'
                   : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
               }`}
             >
-              Local / State
+              Nearby
             </button>
             <button
               type="button"
               onClick={() => setCompareMode('national')}
-              className={`rounded px-2.5 py-1 font-medium ${
+              className={`rounded-md px-2.5 py-1 font-medium ${
                 compareMode === 'national'
                   ? 'bg-[var(--accent)] text-[var(--accent-ink)]'
                   : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
               }`}
             >
-              Indian Metros
+              Major Cities
             </button>
           </div>
         </div>

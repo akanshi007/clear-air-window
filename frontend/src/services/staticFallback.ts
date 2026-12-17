@@ -446,12 +446,22 @@ export async function fallbackAskAssistant(
     fallbackRecommendations(lat, lon, name, duration),
   ]);
   const top = rec.data.recommendations[0];
-  const answer = top
-    ? `${name} currently has PM2.5 at ${aq.data.current.pm2_5?.toFixed(1) ?? 'N/A'} µg/m³ (US AQI ${aq.data.current.us_aqi ?? 'N/A'}). Your best ${duration}h slot is ${top.start.slice(11, 16)}–${top.end.slice(11, 16)} (${top.average_pm25.toFixed(1)} µg/m³).`
-    : `${name} currently has PM2.5 at ${aq.data.current.pm2_5?.toFixed(1) ?? 'N/A'} µg/m³.`;
+  const q = question.toLowerCase();
+  const pm = aq.data.current.pm2_5 !== null ? `${aq.data.current.pm2_5.toFixed(1)} µg/m³` : 'unavailable';
+  const aqi = aq.data.current.us_aqi !== null ? Math.round(aq.data.current.us_aqi) : 'N/A';
+  const wind = aq.data.weather.wind_speed_10m !== null ? `${aq.data.weather.wind_speed_10m.toFixed(1)} km/h` : 'unavailable';
+
+  let answer: string;
+  if (/why|wind|high|pollut/.test(q)) {
+    answer = `${name} currently has PM2.5 at ${pm} (US AQI ${aqi}) with wind speed at ${wind}. ${top ? `The cleanest ${duration}-hour window today is ${top.start.slice(11, 16)} to ${top.end.slice(11, 16)} (${top.average_pm25.toFixed(1)} µg/m³).` : ''}`;
+  } else if (/walk|run|out|best|when|window/.test(q) && top) {
+    answer = `For a ${duration}-hour outing in ${name}, the cleanest window is ${top.start.slice(11, 16)} to ${top.end.slice(11, 16)} with an average PM2.5 of ${top.average_pm25.toFixed(1)} µg/m³.`;
+  } else {
+    answer = `${name} currently has PM2.5 at ${pm} (US AQI ${aqi}, ${aq.data.current.us_aqi_category.label}).${top ? ` The cleanest ${duration}-hour window today is ${top.start.slice(11, 16)} to ${top.end.slice(11, 16)} (${top.average_pm25.toFixed(1)} µg/m³).` : ''}`;
+  }
   return {
     data: {
-      answer: `${answer} (Question: "${question}")`,
+      answer,
       provider: 'grounded-local-engine',
       model_id: 'browser-fallback-v1',
       grounded_facts: [

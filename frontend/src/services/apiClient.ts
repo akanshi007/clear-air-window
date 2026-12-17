@@ -321,6 +321,7 @@ export async function askAssistant(payload: {
   lon: number;
   name: string;
   duration: 1 | 2 | 3;
+  history?: Array<{ role: 'user' | 'assistant'; text: string }>;
 }): Promise<{ data: AssistantResponse; meta: ApiMeta }> {
   try {
     return await requestApi<AssistantResponse>('/api/assistant', {

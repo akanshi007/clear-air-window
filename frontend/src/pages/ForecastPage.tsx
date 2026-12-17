@@ -29,15 +29,15 @@ function getSeriesMeta(theme: 'dark' | 'light'): Record<
 > {
   if (theme === 'light') {
     return {
-      pm2_5: { label: 'PM2.5', unit: 'µg/m³', stroke: '#14534A', fill: '#CFE3DC' },
-      pm10: { label: 'PM10', unit: 'µg/m³', stroke: '#5C4B99', fill: '#DED9EE' },
-      us_aqi: { label: 'US AQI', unit: 'index', stroke: '#9A6700', fill: '#EFE1BC' },
+      pm2_5: { label: 'PM2.5', unit: 'µg/m³', stroke: '#0f766e', fill: '#ccfbf1' },
+      pm10: { label: 'PM10', unit: 'µg/m³', stroke: '#4f46e5', fill: '#e0e7ff' },
+      us_aqi: { label: 'US AQI', unit: 'index', stroke: '#b45309', fill: '#fef3c7' },
     };
   }
   return {
-    pm2_5: { label: 'PM2.5', unit: 'µg/m³', stroke: '#38BDF8', fill: '#163D5E' },
-    pm10: { label: 'PM10', unit: 'µg/m³', stroke: '#A78BFA', fill: '#2B2347' },
-    us_aqi: { label: 'US AQI', unit: 'index', stroke: '#FACC15', fill: '#3B2F15' },
+    pm2_5: { label: 'PM2.5', unit: 'µg/m³', stroke: '#2dd4bf', fill: '#134e4a' },
+    pm10: { label: 'PM10', unit: 'µg/m³', stroke: '#818cf8', fill: '#312e81' },
+    us_aqi: { label: 'US AQI', unit: 'index', stroke: '#fbbf24', fill: '#451a03' },
   };
 }
 
@@ -68,8 +68,8 @@ export function ForecastPage({ location, data, theme }: ForecastPageProps) {
   if (!data || data.hourly.length === 0) {
     return (
       <EmptyState
-        title="No hourly forecast available"
-        description="Hourly forecast points could not be loaded for this locality."
+        title="No forecast available"
+        description="Hourly forecast points could not be loaded for this city."
       />
     );
   }
@@ -89,35 +89,28 @@ export function ForecastPage({ location, data, theme }: ForecastPageProps) {
   const maxPm25 = pm25Values.length > 0 ? Math.max(...pm25Values) : null;
 
   return (
-    <div className="space-y-6">
-      <section className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-6">
+    <div className="space-y-5">
+      <section className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-6">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <div className="space-y-1">
-            <h2 className="text-xl font-semibold text-[var(--text-primary)]">
-              24-Hour Trajectory — {data.location.name}
+          <div>
+            <h2 className="text-lg font-semibold text-[var(--text-primary)]">
+              24-Hour Forecast · {data.location.name}
             </h2>
-            <p className="text-xs text-[var(--text-secondary)]">
-              Next {data.hours} hours · Trend:{' '}
-              <strong className="text-[var(--text-primary)]">{data.trend}</strong>
+            <p className="mt-0.5 text-xs text-[var(--text-secondary)]">
+              Trend: <strong className="text-[var(--text-primary)]">{data.trend}</strong>
               {minPm25 !== null && maxPm25 !== null && (
-                <>
-                  {' '}
-                  · Range:{' '}
-                  <strong className="tabular-nums text-[var(--low-text)]">{minPm25.toFixed(1)}</strong>
-                  {' – '}
-                  <strong className="tabular-nums text-[var(--high-text)]">{maxPm25.toFixed(1)}</strong> µg/m³
-                </>
+                <> · PM2.5 range {minPm25.toFixed(1)}–{maxPm25.toFixed(1)} µg/m³</>
               )}
             </p>
           </div>
 
-          <div className="inline-flex rounded-md border border-[var(--border-strong)] bg-[var(--bg-surface-alt)] p-0.5">
+          <div className="inline-flex rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface-alt)] p-1">
             {(['pm2_5', 'pm10', 'us_aqi'] as const).map((key) => (
               <button
                 key={key}
                 type="button"
                 onClick={() => setSeries(key)}
-                className={`rounded px-3.5 py-1.5 text-xs font-medium transition ${
+                className={`rounded-md px-3 py-1.5 text-xs font-medium transition ${
                   series === key
                     ? 'bg-[var(--accent)] text-[var(--accent-ink)]'
                     : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
@@ -129,7 +122,7 @@ export function ForecastPage({ location, data, theme }: ForecastPageProps) {
           </div>
         </div>
 
-        <div className="mt-6 h-72 w-full">
+        <div className="mt-5 h-64 w-full">
           <ResponsiveContainer width="100%" height="100%">
             <AreaChart data={chartData} margin={{ top: 10, right: 16, left: -12, bottom: 0 }}>
               <CartesianGrid strokeDasharray="3 3" stroke="var(--chart-grid)" />
@@ -140,14 +133,12 @@ export function ForecastPage({ location, data, theme }: ForecastPageProps) {
                   backgroundColor: 'var(--chart-tooltip-bg)',
                   borderColor: 'var(--chart-tooltip-border)',
                   color: 'var(--text-primary)',
-                  borderRadius: '6px',
+                  borderRadius: '8px',
                   fontSize: '12px',
                 }}
                 formatter={(val: number) => [`${val} ${meta.unit}`, meta.label]}
                 labelFormatter={(_, payload) =>
-                  payload?.[0]?.payload?.fullHour
-                    ? `Time: ${payload[0].payload.fullHour}`
-                    : ''
+                  payload?.[0]?.payload?.fullHour ? `${payload[0].payload.fullHour}` : ''
                 }
               />
               <Area
@@ -163,103 +154,61 @@ export function ForecastPage({ location, data, theme }: ForecastPageProps) {
           </ResponsiveContainer>
         </div>
 
-        <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-[var(--border-subtle)] pt-4">
-          <div className="space-y-0.5">
-            {data.trend_analysis ? (
-              <p className="text-xs text-[var(--text-primary)]">
-                <strong className="font-semibold text-[var(--accent)]">Trend Insight:</strong>{' '}
-                {data.trend_analysis.summary}
-              </p>
-            ) : (
-              <span className="text-xs text-[var(--text-secondary)]">
-                Hover the chart for exact hourly PM2.5, PM10, and US AQI readings.
-              </span>
-            )}
-          </div>
+        <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-[var(--border-subtle)] pt-4 text-xs">
+          <p className="text-[var(--text-secondary)]">
+            {data.trend_analysis?.summary || 'Hover over the chart to inspect each hour.'}
+          </p>
           <button
             type="button"
             onClick={() => setShowHourlyGrid((prev) => !prev)}
-            className="text-xs font-semibold text-[var(--accent)] hover:underline"
+            className="font-medium text-[var(--accent)] hover:underline"
           >
-            {showHourlyGrid ? 'Hide 24-hour table' : 'Show 24-hour hourly cards'}
+            {showHourlyGrid ? 'Hide hourly breakdown' : 'Show hourly breakdown'}
           </button>
         </div>
       </section>
 
       {showHourlyGrid && (
-        <section aria-label="Hourly forecast breakdown">
-          <div className="grid grid-cols-2 gap-4 sm:grid-cols-4 lg:grid-cols-6">
-            {data.hourly.map((pt) => {
-              const isLow = minPm25 !== null && pt.pm2_5 !== null && pt.pm2_5 <= minPm25 + 3;
-              const isHigh = maxPm25 !== null && pt.pm2_5 !== null && pt.pm2_5 >= maxPm25 - 5;
-              return (
-                <div
-                  key={pt.time}
-                  className="rounded-md border p-4"
-                  style={{
-                    backgroundColor: isLow
-                      ? 'var(--low-bg)'
-                      : isHigh
-                        ? 'var(--high-bg)'
-                        : 'var(--bg-surface)',
-                    borderColor: isLow
-                      ? 'var(--low-border)'
-                      : isHigh
-                        ? 'var(--high-border)'
-                        : 'var(--border-subtle)',
-                  }}
-                >
-                  <div className="flex items-center justify-between gap-1">
-                    <span className="tabular-nums text-xs font-semibold text-[var(--text-primary)]">
-                      {formatShortHour(pt.time)}
-                    </span>
-                    {isLow && (
-                      <span className="text-[10px] font-semibold uppercase text-[var(--low-text)]">
-                        Low
-                      </span>
-                    )}
-                    {!isLow && isHigh && (
-                      <span className="text-[10px] font-semibold uppercase text-[var(--high-text)]">
-                        Peak
-                      </span>
-                    )}
-                  </div>
-                  <p className="tabular-nums mt-2 text-base font-semibold text-[var(--text-primary)]">
-                    {pt.pm2_5 !== null ? `${pt.pm2_5.toFixed(1)}` : 'N/A'}{' '}
-                    <span className="text-[11px] font-normal text-[var(--text-secondary)]">µg/m³</span>
-                  </p>
-                </div>
-              );
-            })}
-          </div>
+        <section aria-label="Hourly values" className="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-6">
+          {data.hourly.map((pt) => (
+            <div
+              key={pt.time}
+              className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-3"
+            >
+              <span className="tabular-nums text-xs text-[var(--text-secondary)]">
+                {formatShortHour(pt.time)}
+              </span>
+              <p className="tabular-nums mt-1 text-base font-semibold text-[var(--text-primary)]">
+                {pt.pm2_5 !== null ? `${pt.pm2_5.toFixed(1)}` : 'N/A'}{' '}
+                <span className="text-xs font-normal text-[var(--text-muted)]">µg/m³</span>
+              </p>
+            </div>
+          ))}
         </section>
       )}
 
-      {/* Feature 10: Historical Pollution Trends (stored/labelled separately from upcoming forecast) */}
       <section
-        aria-label="7-day historical air quality trends"
-        className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-6"
+        aria-label="Past 7 days air quality"
+        className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-6"
       >
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
             <h3 className="text-base font-semibold text-[var(--text-primary)]">
-              7-Day Historical Trends — {location.name}
+              Past 7 Days · {location.name}
             </h3>
             <p className="mt-0.5 text-xs text-[var(--text-secondary)]">
               {history
-                ? `${history.comparison_note} Weekly trend: ${history.weekly_trend}.`
+                ? history.comparison_note
                 : historyLoading
-                  ? 'Loading 7-day historical model averages...'
-                  : 'Historical model data unavailable.'}
+                  ? 'Loading past 7 days...'
+                  : 'Historical data unavailable.'}
             </p>
           </div>
-          <span className="rounded border border-[var(--border-strong)] bg-[var(--bg-surface-alt)] px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wider text-[var(--text-secondary)]">
-            Historical Model Estimate (Open-Meteo)
-          </span>
+          <span className="text-xs text-[var(--text-muted)]">Historical model estimate</span>
         </div>
 
         {history && history.daily_averages.length > 0 && (
-          <div className="mt-5 h-56 w-full">
+          <div className="mt-4 h-52 w-full">
             <ResponsiveContainer width="100%" height="100%">
               <BarChart
                 data={history.daily_averages.map((d) => ({
@@ -276,7 +225,7 @@ export function ForecastPage({ location, data, theme }: ForecastPageProps) {
                     backgroundColor: 'var(--chart-tooltip-bg)',
                     borderColor: 'var(--chart-tooltip-border)',
                     color: 'var(--text-primary)',
-                    borderRadius: '6px',
+                    borderRadius: '8px',
                     fontSize: '12px',
                   }}
                 />

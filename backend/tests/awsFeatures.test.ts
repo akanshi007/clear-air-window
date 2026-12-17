@@ -169,7 +169,7 @@ test('grounded pollution assistant answers strictly from live context', async ()
   });
 
   assert.equal(response.provider, 'grounded-local-engine');
-  assert.match(response.answer, /14:00–16:00/);
+  assert.match(response.answer, /2:00 PM to 4:00 PM/);
   assert.match(response.answer, /28\.0/);
   assert.match(response.disclaimer, /not medical advice/i);
 });
