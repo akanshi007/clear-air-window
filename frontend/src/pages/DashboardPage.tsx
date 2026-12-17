@@ -4,6 +4,7 @@ import type { AirQualityResponseData } from '../types/api';
 import { describePm25Relative, getAqiBadgeStyle } from '../utils/aqiLabels';
 import { formatMetric, formatTimestampReadable } from '../utils/formatters';
 import { PollutantCard } from '../components/PollutantCard';
+import { AwsAlertsPanel } from '../components/AwsAlertsPanel';
 import { EmptyState } from '../components/StatusStates';
 
 interface DashboardPageProps {
@@ -221,6 +222,8 @@ export function DashboardPage({ data, theme, onOpenBestWindow }: DashboardPagePr
           />
         </div>
       </section>
+
+      <AwsAlertsPanel location={location} defaultThreshold={threshold} />
     </div>
   );
 }

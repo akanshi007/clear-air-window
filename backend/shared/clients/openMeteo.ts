@@ -207,3 +207,46 @@ export async function fetchOpenMeteoBundle(
     expires_at: expiresAt,
   };
 }
+
+export interface OpenMeteoHistoryBundle {
+  latitude: number;
+  longitude: number;
+  timezone: string;
+  hourly: Array<{
+    time: string;
+    pm2_5: number | null;
+    pm10: number | null;
+    us_aqi: number | null;
+  }>;
+}
+
+export async function fetchOpenMeteoHistory(
+  lat: number,
+  lon: number,
+  pastDays = 7
+): Promise<OpenMeteoHistoryBundle> {
+  const timeoutMs = Number(process.env.UPSTREAM_TIMEOUT_MS || 5000);
+  const url = new URL('https://air-quality-api.open-meteo.com/v1/air-quality');
+  url.searchParams.set('latitude', lat.toFixed(4));
+  url.searchParams.set('longitude', lon.toFixed(4));
+  url.searchParams.set('hourly', 'pm2_5,pm10,us_aqi');
+  url.searchParams.set('past_days', String(pastDays));
+  url.searchParams.set('forecast_days', '1');
+  url.searchParams.set('timezone', 'auto');
+
+  const raw = await fetchWithTimeout<OpenMeteoAirQualityRaw>(url.toString(), timeoutMs);
+  const times = raw.hourly?.time || [];
+  const hourly = times.map((time, idx) => ({
+    time,
+    pm2_5: toNullableNumber(raw.hourly?.pm2_5?.[idx]),
+    pm10: toNullableNumber(raw.hourly?.pm10?.[idx]),
+    us_aqi: toNullableNumber(raw.hourly?.us_aqi?.[idx]),
+  }));
+
+  return {
+    latitude: raw.latitude ?? lat,
+    longitude: raw.longitude ?? lon,
+    timezone: raw.timezone || 'UTC',
+    hourly,
+  };
+}

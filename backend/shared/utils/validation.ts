@@ -74,3 +74,28 @@ export function parseForecastHours(hoursRaw: string | undefined, defaultHours = 
 export function buildLocationKey(lat: number, lon: number): string {
   return `${lat.toFixed(2)}_${lon.toFixed(2)}`;
 }
+
+export function parseHistoryDays(daysRaw: string | undefined, defaultDays = 7): number {
+  if (daysRaw === undefined || daysRaw.trim() === '') {
+    return defaultDays;
+  }
+  const num = Number(daysRaw);
+  if (!Number.isInteger(num) || num < 1 || num > 14) {
+    throw new ValidationError(
+      'INVALID_DAYS',
+      'Parameter "days" must be an integer between 1 and 14.'
+    );
+  }
+  return num;
+}
+
+export function parseUserId(userIdRaw: string | undefined, defaultId = 'default-user'): string {
+  const cleaned = (userIdRaw || defaultId).trim();
+  if (!/^[a-zA-Z0-9_-]{1,64}$/.test(cleaned)) {
+    throw new ValidationError(
+      'INVALID_USER_ID',
+      'Parameter "user_id" must be 1–64 alphanumeric, underscore, or hyphen characters.'
+    );
+  }
+  return cleaned;
+}

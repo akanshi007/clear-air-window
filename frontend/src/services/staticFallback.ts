@@ -1,0 +1,465 @@
+import type {
+  AirQualityResponseData,
+  AlertEvaluationItem,
+  AlertPollutant,
+  AlertRule,
+  ApiMeta,
+  AssistantResponse,
+  CityComparisonItem,
+  ForecastResponseData,
+  HistoricalTrendsData,
+  HourlyForecastPoint,
+  LocationPoint,
+  RecommendationsResponseData,
+  StatisticalTrendInsight,
+  TimeWindowRecommendation,
+  UsAqiCategory,
+  UserPreferences,
+} from '../types/api';
+import type { IndiaHierarchyResponse } from '../types/hierarchy';
+
+const PREFS_KEY = 'clear_air_window_prefs_static_v1';
+const ALERTS_KEY = 'clear_air_window_alerts_static_v1';
+
+const FALLBACK_CITIES: LocationPoint[] = [
+  { name: 'Kolkata', admin1: 'West Bengal', country: 'India', lat: 22.5726, lon: 88.3639, timezone: 'Asia/Kolkata' },
+  { name: 'New Delhi', admin1: 'Delhi', country: 'India', lat: 28.6139, lon: 77.209, timezone: 'Asia/Kolkata' },
+  { name: 'Mumbai', admin1: 'Maharashtra', country: 'India', lat: 19.076, lon: 72.8777, timezone: 'Asia/Kolkata' },
+  { name: 'Bengaluru', admin1: 'Karnataka', country: 'India', lat: 12.9716, lon: 77.5946, timezone: 'Asia/Kolkata' },
+  { name: 'Chennai', admin1: 'Tamil Nadu', country: 'India', lat: 13.0827, lon: 80.2707, timezone: 'Asia/Kolkata' },
+  { name: 'Hyderabad', admin1: 'Telangana', country: 'India', lat: 17.385, lon: 78.4867, timezone: 'Asia/Kolkata' },
+];
+
+function num(v: unknown): number | null {
+  return typeof v === 'number' && Number.isFinite(v) ? v : null;
+}
+
+function round1(v: number): number {
+  return Math.round(v * 10) / 10;
+}
+
+function categorizeUsAqi(usAqi: number | null): UsAqiCategory {
+  if (usAqi === null) {
+    return {
+      label: 'Unavailable',
+      range: 'N/A',
+      level: 'unknown',
+      guidance: 'US AQI value is currently unavailable.',
+    };
+  }
+  if (usAqi <= 50) return { label: 'Good', range: '0–50', level: 'good', guidance: 'Modelled air quality is satisfactory under the US AQI scale.' };
+  if (usAqi <= 100) return { label: 'Moderate', range: '51–100', level: 'moderate', guidance: 'Acceptable overall; unusually sensitive individuals should monitor symptoms.' };
+  if (usAqi <= 150) return { label: 'Unhealthy for Sensitive Groups', range: '101–150', level: 'sensitive', guidance: 'Sensitive groups should prefer lower-pollution time windows.' };
+  if (usAqi <= 200) return { label: 'Unhealthy', range: '151–200', level: 'unhealthy', guidance: 'Consider reducing prolonged outdoor exertion; check comparatively cleaner windows.' };
+  if (usAqi <= 300) return { label: 'Very Unhealthy', range: '201–300', level: 'very_unhealthy', guidance: 'Elevated pollution forecast; limit outdoor activities where possible.' };
+  return { label: 'Hazardous', range: '301+', level: 'hazardous', guidance: 'Severe pollution levels forecast; avoid strenuous outdoor activity.' };
+}
+
+async function fetchDirectOpenMeteo(lat: number, lon: number) {
+  const aqUrl = `https://air-quality-api.open-meteo.com/v1/air-quality?latitude=${lat.toFixed(4)}&longitude=${lon.toFixed(4)}&current=pm2_5,pm10,carbon_monoxide,nitrogen_dioxide,sulphur_dioxide,ozone,us_aqi,european_aqi&hourly=pm2_5,pm10,carbon_monoxide,nitrogen_dioxide,sulphur_dioxide,ozone,us_aqi,european_aqi&timezone=auto&forecast_days=2`;
+  const wUrl = `https://api.open-meteo.com/v1/forecast?latitude=${lat.toFixed(4)}&longitude=${lon.toFixed(4)}&current=temperature_2m,relative_humidity_2m,precipitation,wind_speed_10m,wind_direction_10m&hourly=temperature_2m,wind_speed_10m,precipitation&timezone=auto&forecast_days=2`;
+
+  const [aqRes, wRes] = await Promise.all([fetch(aqUrl), fetch(wUrl).catch(() => null)]);
+  if (!aqRes.ok) throw new Error(`Open-Meteo returned HTTP ${aqRes.status}`);
+  const aq = await aqRes.json();
+  const w = wRes && wRes.ok ? await wRes.json() : null;
+
+  const wMap = new Map<string, { t: number | null; ws: number | null; p: number | null }>();
+  if (w?.hourly?.time) {
+    for (let i = 0; i < w.hourly.time.length; i++) {
+      wMap.set(w.hourly.time[i], {
+        t: num(w.hourly.temperature_2m?.[i]),
+        ws: num(w.hourly.wind_speed_10m?.[i]),
+        p: num(w.hourly.precipitation?.[i]),
+      });
+    }
+  }
+
+  const hourly: HourlyForecastPoint[] = (aq.hourly?.time || []).map((time: string, i: number) => {
+    const wh = wMap.get(time);
+    return {
+      time,
+      pm2_5: num(aq.hourly?.pm2_5?.[i]),
+      pm10: num(aq.hourly?.pm10?.[i]),
+      carbon_monoxide: num(aq.hourly?.carbon_monoxide?.[i]),
+      nitrogen_dioxide: num(aq.hourly?.nitrogen_dioxide?.[i]),
+      sulphur_dioxide: num(aq.hourly?.sulphur_dioxide?.[i]),
+      ozone: num(aq.hourly?.ozone?.[i]),
+      us_aqi: num(aq.hourly?.us_aqi?.[i]),
+      european_aqi: num(aq.hourly?.european_aqi?.[i]),
+      temperature_2m: wh?.t ?? null,
+      wind_speed_10m: wh?.ws ?? null,
+      precipitation: wh?.p ?? null,
+    };
+  });
+
+  const usAqi = num(aq.current?.us_aqi);
+  return {
+    latitude: aq.latitude ?? lat,
+    longitude: aq.longitude ?? lon,
+    timezone: aq.timezone || 'Asia/Kolkata',
+    utc_offset_seconds: aq.utc_offset_seconds ?? 19800,
+    current: {
+      pm2_5: num(aq.current?.pm2_5),
+      pm10: num(aq.current?.pm10),
+      carbon_monoxide: num(aq.current?.carbon_monoxide),
+      nitrogen_dioxide: num(aq.current?.nitrogen_dioxide),
+      sulphur_dioxide: num(aq.current?.sulphur_dioxide),
+      ozone: num(aq.current?.ozone),
+      us_aqi: usAqi,
+      european_aqi: num(aq.current?.european_aqi),
+      us_aqi_category: categorizeUsAqi(usAqi),
+      measured_at: aq.current?.time || new Date().toISOString(),
+    },
+    weather: {
+      temperature_2m: num(w?.current?.temperature_2m),
+      relative_humidity_2m: num(w?.current?.relative_humidity_2m),
+      precipitation: num(w?.current?.precipitation),
+      wind_speed_10m: num(w?.current?.wind_speed_10m),
+      wind_direction_10m: num(w?.current?.wind_direction_10m),
+      time: w?.current?.time || new Date().toISOString(),
+    },
+    hourly,
+  };
+}
+
+function getLocalHourIso(utcOffsetSeconds: number): string {
+  const d = new Date(Date.now() + utcOffsetSeconds * 1000);
+  const p = (n: number) => String(n).padStart(2, '0');
+  return `${d.getUTCFullYear()}-${p(d.getUTCMonth() + 1)}-${p(d.getUTCDate())}T${p(d.getUTCHours())}:00`;
+}
+
+function addHourIso(iso: string, hrs: number): string {
+  const [dp, tp = '00:00'] = iso.split('T');
+  const [y, m, d] = dp.split('-').map(Number);
+  const [hh, mm] = tp.split(':').map(Number);
+  const dt = new Date(Date.UTC(y, m - 1, d, hh + hrs, mm));
+  const p = (n: number) => String(n).padStart(2, '0');
+  return `${dt.getUTCFullYear()}-${p(dt.getUTCMonth() + 1)}-${p(dt.getUTCDate())}T${p(dt.getUTCHours())}:${p(dt.getUTCMinutes())}`;
+}
+
+function staticMeta(dataType: ApiMeta['data_type'] = 'model_forecast'): ApiMeta {
+  return {
+    source: 'Open-Meteo (Static GitHub Pages Mode)',
+    data_type: dataType,
+    aqi_methodology: 'US EPA AQI (Open-Meteo Model)',
+    fetched_at: new Date().toISOString(),
+    cache_hit: false,
+    stale: false,
+  };
+}
+
+export async function fallbackAirQuality(lat: number, lon: number, name: string): Promise<{ data: AirQualityResponseData; meta: ApiMeta }> {
+  const b = await fetchDirectOpenMeteo(lat, lon);
+  return {
+    data: {
+      location: { name, lat: b.latitude, lon: b.longitude, timezone: b.timezone },
+      current: b.current,
+      weather: b.weather,
+      cpcb_stations: [],
+    },
+    meta: staticMeta(),
+  };
+}
+
+export async function fallbackForecast(lat: number, lon: number, name: string, hours: number): Promise<{ data: ForecastResponseData; meta: ApiMeta }> {
+  const b = await fetchDirectOpenMeteo(lat, lon);
+  const anchor = getLocalHourIso(b.utc_offset_seconds);
+  const upcoming = b.hourly.filter((p) => p.time >= anchor).slice(0, hours);
+  const valid = upcoming.filter((p): p is HourlyForecastPoint & { pm2_5: number } => p.pm2_5 !== null);
+  let trend: ForecastResponseData['trend'] = 'Unknown';
+  let trendAnalysis: StatisticalTrendInsight | undefined;
+  if (valid.length >= 4) {
+    const half = Math.floor(valid.length / 2);
+    const first = valid.slice(0, half).reduce((s, p) => s + p.pm2_5, 0) / half;
+    const second = valid.slice(half).reduce((s, p) => s + p.pm2_5, 0) / (valid.length - half);
+    const delta = second - first;
+    trend = delta > 3 ? 'Rising' : delta < -3 ? 'Falling' : 'Stable';
+    const peak = valid.reduce((a, c) => (c.pm2_5 > a.pm2_5 ? c : a));
+    const low = valid.reduce((a, c) => (c.pm2_5 < a.pm2_5 ? c : a));
+    trendAnalysis = {
+      direction: trend,
+      change_percent: first > 0 ? Math.round(((second - first) / first) * 100) : 0,
+      peak_hour: peak.time,
+      peak_pm25: round1(peak.pm2_5),
+      lowest_hour: low.time,
+      lowest_pm25: round1(low.pm2_5),
+      spike_hours: [],
+      summary: `PM2.5 is ${trend.toLowerCase()} across the upcoming ${upcoming.length}h window.`,
+    };
+  }
+  return {
+    data: {
+      location: { name, lat: b.latitude, lon: b.longitude, timezone: b.timezone },
+      hours: upcoming.length,
+      trend,
+      trend_analysis: trendAnalysis,
+      hourly: upcoming,
+    },
+    meta: staticMeta(),
+  };
+}
+
+export async function fallbackRecommendations(lat: number, lon: number, name: string, duration: 1 | 2 | 3): Promise<{ data: RecommendationsResponseData; meta: ApiMeta }> {
+  const b = await fetchDirectOpenMeteo(lat, lon);
+  const anchor = getLocalHourIso(b.utc_offset_seconds);
+  const upcoming = b.hourly.filter((p) => p.time >= anchor).slice(0, 24);
+  const validPm = upcoming.map((p) => p.pm2_5).filter((v): v is number => v !== null);
+  const baseline = validPm.length ? round1(validPm.reduce((s, n) => s + n, 0) / validPm.length) : null;
+
+  const cands: Array<{ idx: number; rec: TimeWindowRecommendation }> = [];
+  for (let i = 0; i <= upcoming.length - duration; i++) {
+    const slice = upcoming.slice(i, i + duration);
+    if (!slice.every((p) => p.pm2_5 !== null)) continue;
+    const avg25 = round1(slice.reduce((s, p) => s + (p.pm2_5 as number), 0) / duration);
+    const pm10s = slice.map((p) => p.pm10).filter((v): v is number => v !== null);
+    const avg10 = pm10s.length ? round1(pm10s.reduce((s, n) => s + n, 0) / pm10s.length) : null;
+    const winds = slice.map((p) => p.wind_speed_10m).filter((v): v is number => v !== null);
+    const windAvg = winds.length ? round1(winds.reduce((s, n) => s + n, 0) / winds.length) : null;
+    const pct = baseline && baseline > 0 ? Math.round(((baseline - avg25) / baseline) * 100) : 0;
+    cands.push({
+      idx: i,
+      rec: {
+        rank: 1,
+        start: slice[0].time,
+        end: addHourIso(slice[slice.length - 1].time, 1),
+        duration_hours: duration,
+        average_pm25: avg25,
+        average_pm10: avg10,
+        average_us_aqi: null,
+        percent_better_than_avg: pct,
+        wind_speed_avg: windAvg,
+        precipitation_max: null,
+        reason: `Predicted average PM2.5 of ${avg25} µg/m³${pct > 0 && baseline ? ` — ${pct}% lower than the 24h average (${baseline} µg/m³)` : ''}.`,
+        confidence: avg10 !== null ? 'High' : 'Medium',
+      },
+    });
+  }
+  cands.sort((a, b) => a.rec.average_pm25 - b.rec.average_pm25);
+  const picked: typeof cands = [];
+  for (const c of cands) {
+    if (picked.length >= 3) break;
+    if (picked.every((p) => Math.abs(p.idx - c.idx) >= duration)) picked.push(c);
+  }
+  for (const c of cands) {
+    if (picked.length >= 3) break;
+    if (!picked.includes(c)) picked.push(c);
+  }
+  return {
+    data: {
+      location: name,
+      duration_hours: duration,
+      evaluated_hours: upcoming.length,
+      baseline_24h_avg_pm25: baseline,
+      recommendations: picked.map((p, i) => ({ ...p.rec, rank: i + 1 })),
+      disclaimer: 'Comparatively better forecast window based on Open-Meteo model data — not a guarantee that outdoor air is medically safe.',
+      limitations: ['Hourly forecasts are model estimates and may differ from street-level readings.'],
+    },
+    meta: staticMeta(),
+  };
+}
+
+export async function fallbackHistory(lat: number, lon: number, name: string, days: number): Promise<{ data: HistoricalTrendsData; meta: ApiMeta }> {
+  const url = `https://air-quality-api.open-meteo.com/v1/air-quality?latitude=${lat.toFixed(4)}&longitude=${lon.toFixed(4)}&hourly=pm2_5,pm10,us_aqi&past_days=${days}&forecast_days=1&timezone=auto`;
+  const res = await fetch(url);
+  if (!res.ok) throw new Error(`History API failed (${res.status})`);
+  const raw = await res.json();
+  const byDate = new Map<string, number[]>();
+  const byDate10 = new Map<string, number[]>();
+  const hourly = (raw.hourly?.time || []).map((time: string, i: number) => {
+    const p25 = num(raw.hourly?.pm2_5?.[i]);
+    const p10 = num(raw.hourly?.pm10?.[i]);
+    const d = time.slice(0, 10);
+    if (p25 !== null) byDate.set(d, [...(byDate.get(d) ?? []), p25]);
+    if (p10 !== null) byDate10.set(d, [...(byDate10.get(d) ?? []), p10]);
+    return { time, pm2_5: p25, pm10: p10, us_aqi: num(raw.hourly?.us_aqi?.[i]) };
+  });
+  const daily_averages = Array.from(byDate.entries())
+    .sort(([a], [b]) => a.localeCompare(b))
+    .slice(-days)
+    .map(([date, vals]) => {
+      const v10 = byDate10.get(date) ?? [];
+      return {
+        date,
+        avg_pm25: vals.length ? round1(vals.reduce((s, n) => s + n, 0) / vals.length) : null,
+        avg_pm10: v10.length ? round1(v10.reduce((s, n) => s + n, 0) / v10.length) : null,
+        avg_us_aqi: null,
+        max_pm25: vals.length ? round1(Math.max(...vals)) : null,
+      };
+    });
+  return {
+    data: {
+      location: { name, lat: raw.latitude ?? lat, lon: raw.longitude ?? lon, timezone: raw.timezone },
+      days,
+      overall_avg_pm25: daily_averages.length ? round1(daily_averages.reduce((s, d) => s + (d.avg_pm25 ?? 0), 0) / daily_averages.length) : null,
+      overall_avg_pm10: null,
+      weekly_trend: 'Stable',
+      comparison_note: `Historical model averages across ${daily_averages.length} day(s) for ${name}.`,
+      daily_averages,
+      hourly: hourly.slice(-48),
+    },
+    meta: staticMeta('historical_model_estimate'),
+  };
+}
+
+export async function fallbackSearchCities(query: string): Promise<LocationPoint[]> {
+  const res = await fetch(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(query)}&count=10&language=en&format=json&countryCode=IN`);
+  if (!res.ok) return FALLBACK_CITIES.filter((c) => c.name.toLowerCase().includes(query.toLowerCase()));
+  const json = await res.json();
+  return (json.results || []).map((r: Record<string, unknown>) => ({
+    name: String(r.name),
+    country: String(r.country || 'India'),
+    admin1: r.admin1 ? String(r.admin1) : undefined,
+    lat: Number(r.latitude),
+    lon: Number(r.longitude),
+    timezone: r.timezone ? String(r.timezone) : undefined,
+  }));
+}
+
+export function fallbackIndiaHierarchy(): IndiaHierarchyResponse {
+  return {
+    countries: [{ code: 'IN', name: 'India' }],
+    states: [
+      { state: 'West Bengal', code: 'WB', center: { lat: 22.98, lon: 87.85 }, places: [FALLBACK_CITIES[0]] },
+      { state: 'Delhi', code: 'DL', center: { lat: 28.61, lon: 77.21 }, places: [FALLBACK_CITIES[1]] },
+      { state: 'Maharashtra', code: 'MH', center: { lat: 19.75, lon: 75.71 }, places: [FALLBACK_CITIES[2]] },
+      { state: 'Karnataka', code: 'KA', center: { lat: 15.31, lon: 75.71 }, places: [FALLBACK_CITIES[3]] },
+      { state: 'Tamil Nadu', code: 'TN', center: { lat: 11.12, lon: 78.65 }, places: [FALLBACK_CITIES[4]] },
+      { state: 'Telangana', code: 'TG', center: { lat: 18.11, lon: 79.01 }, places: [FALLBACK_CITIES[5]] },
+    ],
+  };
+}
+
+export async function fallbackCompareCities(locations?: LocationPoint[]): Promise<{ data: { comparisons: CityComparisonItem[] }; meta: ApiMeta }> {
+  const targets = locations && locations.length > 0 ? locations.slice(0, 5) : FALLBACK_CITIES.slice(0, 4);
+  const comparisons = await Promise.all(
+    targets.map(async (loc) => {
+      const b = await fetchDirectOpenMeteo(loc.lat, loc.lon);
+      return {
+        name: loc.name,
+        lat: b.latitude,
+        lon: b.longitude,
+        timezone: b.timezone,
+        current: b.current,
+        weather: b.weather,
+        trend: 'Stable' as const,
+        fetched_at: new Date().toISOString(),
+        cache_hit: false,
+        stale: false,
+      };
+    })
+  );
+  return { data: { comparisons }, meta: staticMeta() };
+}
+
+export function fallbackGetPreferences(userId: string): UserPreferences {
+  try {
+    const raw = localStorage.getItem(PREFS_KEY);
+    if (raw) return JSON.parse(raw) as UserPreferences;
+  } catch { /* ignore */ }
+  return {
+    user_id: userId,
+    preferred_location: FALLBACK_CITIES[0],
+    activity_type: 'Cycle',
+    activity_duration: 2,
+    pm25_threshold: 60,
+    saved_locations: [{ ...FALLBACK_CITIES[0], id: '22.57_88.36', tag: 'Home' }],
+    updated_at: new Date().toISOString(),
+  };
+}
+
+export function fallbackSavePreferences(prefs: Partial<UserPreferences> & { user_id: string }): UserPreferences {
+  const current = fallbackGetPreferences(prefs.user_id);
+  const next: UserPreferences = { ...current, ...prefs, updated_at: new Date().toISOString() };
+  try { localStorage.setItem(PREFS_KEY, JSON.stringify(next)); } catch { /* ignore */ }
+  return next;
+}
+
+export function fallbackListAlerts(): AlertRule[] {
+  try {
+    const raw = localStorage.getItem(ALERTS_KEY);
+    return raw ? (JSON.parse(raw) as AlertRule[]) : [];
+  } catch { return []; }
+}
+
+export function fallbackSaveAlert(input: {
+  user_id: string;
+  location_name: string;
+  lat: number;
+  lon: number;
+  pollutant: AlertPollutant;
+  threshold: number;
+  notification_destination: string;
+}): AlertRule {
+  const list = fallbackListAlerts();
+  const rule: AlertRule = {
+    alert_id: crypto.randomUUID(),
+    ...input,
+    enabled: true,
+    sns_subscription_arn: null,
+    last_triggered_at: null,
+    created_at: new Date().toISOString(),
+  };
+  try { localStorage.setItem(ALERTS_KEY, JSON.stringify([rule, ...list])); } catch { /* ignore */ }
+  return rule;
+}
+
+export function fallbackDeleteAlert(alertId: string): boolean {
+  const list = fallbackListAlerts();
+  const next = list.filter((a) => a.alert_id !== alertId);
+  try { localStorage.setItem(ALERTS_KEY, JSON.stringify(next)); } catch { /* ignore */ }
+  return next.length !== list.length;
+}
+
+export async function fallbackEvaluateAlerts(): Promise<AlertEvaluationItem[]> {
+  const rules = fallbackListAlerts();
+  const out: AlertEvaluationItem[] = [];
+  for (const r of rules) {
+    const aq = await fallbackAirQuality(r.lat, r.lon, r.location_name);
+    const val = r.pollutant === 'pm2_5' ? aq.data.current.pm2_5 : r.pollutant === 'pm10' ? aq.data.current.pm10 : aq.data.current.us_aqi;
+    const triggered = val !== null && val > r.threshold;
+    out.push({
+      alert_id: r.alert_id,
+      location_name: r.location_name,
+      pollutant: r.pollutant,
+      threshold: r.threshold,
+      current_value: val,
+      triggered,
+      sns_published: false,
+      message: triggered
+        ? `${r.pollutant.toUpperCase()} (${val?.toFixed(1)}) exceeded ${r.threshold} in ${r.location_name}.`
+        : `${r.pollutant.toUpperCase()} (${val?.toFixed(1) ?? 'N/A'}) is within ${r.threshold} in ${r.location_name}.`,
+    });
+  }
+  return out;
+}
+
+export async function fallbackAskAssistant(
+  question: string,
+  lat: number,
+  lon: number,
+  name: string,
+  duration: 1 | 2 | 3
+): Promise<{ data: AssistantResponse; meta: ApiMeta }> {
+  const [aq, rec] = await Promise.all([
+    fallbackAirQuality(lat, lon, name),
+    fallbackRecommendations(lat, lon, name, duration),
+  ]);
+  const top = rec.data.recommendations[0];
+  const answer = top
+    ? `${name} currently has PM2.5 at ${aq.data.current.pm2_5?.toFixed(1) ?? 'N/A'} µg/m³ (US AQI ${aq.data.current.us_aqi ?? 'N/A'}). Your best ${duration}h slot is ${top.start.slice(11, 16)}–${top.end.slice(11, 16)} (${top.average_pm25.toFixed(1)} µg/m³).`
+    : `${name} currently has PM2.5 at ${aq.data.current.pm2_5?.toFixed(1) ?? 'N/A'} µg/m³.`;
+  return {
+    data: {
+      answer: `${answer} (Question: "${question}")`,
+      provider: 'grounded-local-engine',
+      model_id: 'browser-fallback-v1',
+      grounded_facts: [
+        `Current PM2.5: ${aq.data.current.pm2_5?.toFixed(1) ?? 'N/A'} µg/m³`,
+        `Wind: ${aq.data.weather.wind_speed_10m?.toFixed(1) ?? 'N/A'} km/h`,
+      ],
+      disclaimer: 'Grounded strictly on live Open-Meteo model readings; not medical advice.',
+    },
+    meta: staticMeta(),
+  };
+}

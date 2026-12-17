@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { AtmosphericBackdrop } from './components/AtmosphericBackdrop';
+import { AwsStatusBar } from './components/AwsStatusBar';
 import { LocationSearch } from './components/LocationSearch';
 import { Navbar, type ScreenTab } from './components/Navbar';
 import { ErrorBanner, LoadingSkeleton } from './components/StatusStates';
@@ -89,6 +90,7 @@ export function App() {
             <>
               {activeTab === 'best-window' && (
                 <BestWindowPage
+                  location={selectedLocation}
                   data={recommendations}
                   meta={meta}
                   duration={duration}
@@ -105,7 +107,9 @@ export function App() {
                 />
               )}
 
-              {activeTab === 'forecast' && <ForecastPage data={forecast} theme={theme} />}
+              {activeTab === 'forecast' && (
+                <ForecastPage location={selectedLocation} data={forecast} theme={theme} />
+              )}
 
               {activeTab === 'map' && (
                 <ExploreMapPage
@@ -123,14 +127,17 @@ export function App() {
           )}
         </main>
 
-        <footer className="mx-auto flex w-full max-w-6xl flex-wrap items-center justify-between gap-2 border-t border-[var(--border-subtle)] px-4 py-4 text-xs text-[var(--text-secondary)] sm:px-6 lg:px-8">
-          <span>Clear Air Window · Outdoor Activity Air Planner</span>
-          {meta && (
-            <span>
-              {meta.source} · {meta.aqi_methodology || 'US EPA AQI'} · Updated{' '}
-              {formatTimestampReadable(meta.fetched_at)} ({meta.stale ? 'Stale' : meta.cache_hit ? 'Cached' : 'Live'})
-            </span>
-          )}
+        <footer className="border-t border-[var(--border-subtle)]">
+          <div className="mx-auto flex w-full max-w-6xl flex-wrap items-center justify-between gap-2 px-4 py-3 text-xs text-[var(--text-secondary)] sm:px-6 lg:px-8">
+            <span>Clear Air Window · Outdoor Activity Air Planner</span>
+            {meta && (
+              <span>
+                {meta.source} · {meta.aqi_methodology || 'US EPA AQI'} · Updated{' '}
+                {formatTimestampReadable(meta.fetched_at)} ({meta.stale ? 'Stale' : meta.cache_hit ? 'Cached' : 'Live'})
+              </span>
+            )}
+          </div>
+          <AwsStatusBar />
         </footer>
       </div>
     </div>

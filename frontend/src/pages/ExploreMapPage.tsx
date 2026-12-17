@@ -31,13 +31,20 @@ export function ExploreMapPage({
   const markersLayerRef = useRef<L.LayerGroup | null>(null);
 
   const [comparisons, setComparisons] = useState<CityComparisonItem[]>([]);
+  const [compareMode, setCompareMode] = useState<'local' | 'national'>('local');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  async function loadLocalComparisons() {
+  async function loadComparisons(mode: 'local' | 'national' = compareMode) {
     setLoading(true);
     setError(null);
     try {
+      if (mode === 'national') {
+        const res = await fetchCityComparisons();
+        setComparisons(res.data.comparisons);
+        return;
+      }
+
       const targets: LocationPoint[] = [currentLocation];
 
       try {
@@ -78,8 +85,8 @@ export function ExploreMapPage({
   }
 
   useEffect(() => {
-    void loadLocalComparisons();
-  }, [currentLocation.lat, currentLocation.lon, currentLocation.name, currentLocation.admin1]);
+    void loadComparisons(compareMode);
+  }, [currentLocation.lat, currentLocation.lon, currentLocation.name, currentLocation.admin1, compareMode]);
 
   useEffect(() => {
     if (!mapContainerRef.current || mapInstanceRef.current) return;
@@ -183,26 +190,61 @@ export function ExploreMapPage({
       </section>
 
       <section className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 lg:col-span-6">
-        <div className="mb-3.5 flex items-baseline justify-between">
-          <h3 className="text-base font-semibold text-[var(--text-primary)]">
-            Nearby &amp; State Comparison
-          </h3>
-          <span className="text-[11px] text-[var(--text-secondary)]">Open-Meteo Model</span>
+        <div className="mb-3.5 flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h3 id="comparison-table-heading" className="text-base font-semibold text-[var(--text-primary)]">
+              {compareMode === 'local' ? 'Nearby & State Comparison' : 'Major Indian Cities Comparison'}
+            </h3>
+            <span className="text-[11px] text-[var(--text-secondary)]">Open-Meteo Model</span>
+          </div>
+          <div className="inline-flex rounded-md border border-[var(--border-strong)] bg-[var(--bg-surface-alt)] p-0.5 text-xs">
+            <button
+              type="button"
+              onClick={() => setCompareMode('local')}
+              className={`rounded px-2.5 py-1 font-medium ${
+                compareMode === 'local'
+                  ? 'bg-[var(--accent)] text-[var(--accent-ink)]'
+                  : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+              }`}
+            >
+              Local / State
+            </button>
+            <button
+              type="button"
+              onClick={() => setCompareMode('national')}
+              className={`rounded px-2.5 py-1 font-medium ${
+                compareMode === 'national'
+                  ? 'bg-[var(--accent)] text-[var(--accent-ink)]'
+                  : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+              }`}
+            >
+              Indian Metros
+            </button>
+          </div>
         </div>
 
         {loading && <LoadingSkeleton />}
-        {error && <ErrorBanner message={error} onRetry={loadLocalComparisons} />}
+        {error && <ErrorBanner message={error} onRetry={() => void loadComparisons(compareMode)} />}
 
         {!loading && !error && comparisons.length > 0 && (
-          <div className="overflow-x-auto">
+          <div
+            tabIndex={0}
+            role="region"
+            aria-labelledby="comparison-table-heading"
+            className="overflow-x-auto"
+          >
             <table className="w-full border-collapse text-left text-xs sm:text-sm">
+              <caption className="sr-only">
+                Air quality comparison across selected Indian cities and localities
+              </caption>
               <thead>
                 <tr className="border-b border-[var(--border-subtle)] text-[10px] uppercase tracking-wider text-[var(--text-secondary)]">
-                  <th className="py-2.5 pr-3">Locality</th>
-                  <th className="py-2.5 pr-3">US AQI</th>
-                  <th className="py-2.5 pr-3">PM2.5</th>
-                  <th className="py-2.5 pr-3">Trend</th>
-                  <th className="py-2.5 text-right">Pick</th>
+                  <th scope="col" className="py-2.5 pr-3">Locality</th>
+                  <th scope="col" className="py-2.5 pr-3">US AQI</th>
+                  <th scope="col" className="py-2.5 pr-3">PM2.5</th>
+                  <th scope="col" className="py-2.5 pr-3">PM10</th>
+                  <th scope="col" className="py-2.5 pr-3">Trend</th>
+                  <th scope="col" className="py-2.5 text-right">Pick</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[var(--border-subtle)]">
@@ -216,12 +258,12 @@ export function ExploreMapPage({
                       key={`${city.name}-${city.lat}`}
                       style={isCurrent ? { backgroundColor: 'var(--row-highlight)' } : undefined}
                     >
-                      <td className="py-3 pr-3">
+                      <th scope="row" className="py-3 pr-3 font-normal">
                         <div className="font-medium text-[var(--text-primary)]">{city.name}</div>
                         <div className="mt-0.5 text-[10px] text-[var(--text-muted)]">
                           {formatTimestampReadable(city.fetched_at)}
                         </div>
-                      </td>
+                      </th>
                       <td className="py-3 pr-3">
                         <span
                           className={`inline-flex items-center gap-1.5 rounded border px-2 py-0.5 text-[11px] font-medium ${badge.bg} ${badge.border} ${badge.text}`}
@@ -234,6 +276,9 @@ export function ExploreMapPage({
                       <td className="tabular-nums py-3 pr-3 font-semibold text-[var(--text-primary)]">
                         {city.current.pm2_5 !== null ? `${city.current.pm2_5.toFixed(1)}` : 'N/A'}
                       </td>
+                      <td className="tabular-nums py-3 pr-3 text-[var(--text-secondary)]">
+                        {city.current.pm10 !== null ? `${city.current.pm10.toFixed(1)}` : 'N/A'}
+                      </td>
                       <td className="py-3 pr-3 text-xs text-[var(--text-secondary)]">{city.trend}</td>
                       <td className="py-3 text-right">
                         <button
@@ -241,7 +286,7 @@ export function ExploreMapPage({
                           onClick={() =>
                             onSelectLocation({
                               name: city.name,
-                              admin1: currentLocation.admin1,
+                              admin1: compareMode === 'local' ? currentLocation.admin1 : undefined,
                               country: 'India',
                               lat: city.lat,
                               lon: city.lon,

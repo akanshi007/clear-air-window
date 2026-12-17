@@ -1,18 +1,22 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   Area,
   AreaChart,
+  Bar,
+  BarChart,
   CartesianGrid,
   ResponsiveContainer,
   Tooltip,
   XAxis,
   YAxis,
 } from 'recharts';
-import type { ForecastResponseData } from '../types/api';
-import { formatHourLabel, formatShortHour } from '../utils/formatters';
+import { fetchHistory } from '../services/apiClient';
+import type { ForecastResponseData, HistoricalTrendsData, LocationPoint } from '../types/api';
+import { formatDayTag, formatHourLabel, formatShortHour } from '../utils/formatters';
 import { EmptyState } from '../components/StatusStates';
 
 interface ForecastPageProps {
+  location: LocationPoint;
   data: ForecastResponseData | null;
   theme: 'dark' | 'light';
 }
@@ -37,9 +41,29 @@ function getSeriesMeta(theme: 'dark' | 'light'): Record<
   };
 }
 
-export function ForecastPage({ data, theme }: ForecastPageProps) {
+export function ForecastPage({ location, data, theme }: ForecastPageProps) {
   const [series, setSeries] = useState<PollutantSeries>('pm2_5');
   const [showHourlyGrid, setShowHourlyGrid] = useState(false);
+  const [history, setHistory] = useState<HistoricalTrendsData | null>(null);
+  const [historyLoading, setHistoryLoading] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    setHistoryLoading(true);
+    fetchHistory(location.lat, location.lon, location.name, 7)
+      .then((res) => {
+        if (active) setHistory(res.data);
+      })
+      .catch(() => {
+        if (active) setHistory(null);
+      })
+      .finally(() => {
+        if (active) setHistoryLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [location.lat, location.lon, location.name]);
 
   if (!data || data.hourly.length === 0) {
     return (
@@ -210,6 +234,63 @@ export function ForecastPage({ data, theme }: ForecastPageProps) {
           </div>
         </section>
       )}
+
+      {/* Feature 10: Historical Pollution Trends (stored/labelled separately from upcoming forecast) */}
+      <section
+        aria-label="7-day historical air quality trends"
+        className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-6"
+      >
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h3 className="text-base font-semibold text-[var(--text-primary)]">
+              7-Day Historical Trends — {location.name}
+            </h3>
+            <p className="mt-0.5 text-xs text-[var(--text-secondary)]">
+              {history
+                ? `${history.comparison_note} Weekly trend: ${history.weekly_trend}.`
+                : historyLoading
+                  ? 'Loading 7-day historical model averages...'
+                  : 'Historical model data unavailable.'}
+            </p>
+          </div>
+          <span className="rounded border border-[var(--border-strong)] bg-[var(--bg-surface-alt)] px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wider text-[var(--text-secondary)]">
+            Historical Model Estimate (Open-Meteo)
+          </span>
+        </div>
+
+        {history && history.daily_averages.length > 0 && (
+          <div className="mt-5 h-56 w-full">
+            <ResponsiveContainer width="100%" height="100%">
+              <BarChart
+                data={history.daily_averages.map((d) => ({
+                  ...d,
+                  dayLabel: formatDayTag(`${d.date}T00:00`),
+                }))}
+                margin={{ top: 8, right: 16, left: -12, bottom: 0 }}
+              >
+                <CartesianGrid strokeDasharray="3 3" stroke="var(--chart-grid)" />
+                <XAxis dataKey="dayLabel" tick={{ fontSize: 11, fill: 'var(--chart-axis)' }} />
+                <YAxis tick={{ fontSize: 11, fill: 'var(--chart-axis)' }} />
+                <Tooltip
+                  contentStyle={{
+                    backgroundColor: 'var(--chart-tooltip-bg)',
+                    borderColor: 'var(--chart-tooltip-border)',
+                    color: 'var(--text-primary)',
+                    borderRadius: '6px',
+                    fontSize: '12px',
+                  }}
+                />
+                <Bar
+                  dataKey="avg_pm25"
+                  name="Daily Avg PM2.5 (µg/m³)"
+                  fill={seriesMap.pm2_5.stroke}
+                  radius={[4, 4, 0, 0]}
+                />
+              </BarChart>
+            </ResponsiveContainer>
+          </div>
+        )}
+      </section>
     </div>
   );
 }

@@ -1,10 +1,12 @@
 import { useState } from 'react';
-import type { ApiMeta, RecommendationsResponseData } from '../types/api';
+import type { ApiMeta, LocationPoint, RecommendationsResponseData } from '../types/api';
 import { formatDayTag, formatMetric, formatWindowRange } from '../utils/formatters';
 import { DisclaimerBanner } from '../components/DisclaimerBanner';
+import { PollutionAssistantPanel } from '../components/PollutionAssistantPanel';
 import { EmptyState } from '../components/StatusStates';
 
 interface BestWindowPageProps {
+  location: LocationPoint;
   data: RecommendationsResponseData | null;
   meta: ApiMeta | null;
   duration: 1 | 2 | 3;
@@ -20,6 +22,7 @@ const ACTIVITY_PRESETS: Array<{ label: string; duration: 1 | 2 | 3 }> = [
 ];
 
 export function BestWindowPage({
+  location,
   data,
   meta,
   duration,
@@ -231,6 +234,8 @@ export function BestWindowPage({
       )}
 
       <DisclaimerBanner disclaimer={data.disclaimer} limitations={data.limitations} />
+
+      <PollutionAssistantPanel location={location} duration={duration} />
     </div>
   );
 }

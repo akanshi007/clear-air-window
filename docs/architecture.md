@@ -1,9 +1,14 @@
 # Architecture — Clear Air Window
 
-## Three-Layer Serverless Design
+## Three-Layer Serverless & GitHub-Ready Design
 
-1. **Presentation Layer (`frontend/`):** React + Vite + TypeScript + Tailwind CSS hosted on AWS Amplify. Reads `VITE_API_BASE_URL` for API Gateway in production or uses Vite's `/api` proxy to `http://localhost:3001` locally.
-2. **Application Layer (`backend/`):** Five single-purpose TypeScript AWS Lambda handlers (`get-air-quality`, `get-forecast`, `get-recommendations`, `search-locations`, `compare-locations`) sharing core domain logic in `backend/shared/`.
-3. **Data Layer:**
-   - **Cache (`AirQualityCache`):** DynamoDB table (`location_key` PK rounded to 2 decimals, `timestamp` SK, `expires_at` TTL = 30 min) via `@aws-sdk/lib-dynamodb`. Automatically uses an in-memory TTL Map when `CACHE_TABLE_NAME` is unset locally.
+1. **Presentation Layer (`frontend/`):** React 18 + Vite + TypeScript + Tailwind CSS + Recharts + Leaflet. Deployed cleanly via GitHub Pages (`.github/workflows/ci-and-pages.yml`) or AWS Amplify (`amplify.yml`). Reads `VITE_API_BASE_URL` when connected to a backend/API Gateway, uses Vite's `/api` proxy in local development, and falls back to direct Open-Meteo browser reads in static GitHub Pages mode.
+2. **Application Layer (`backend/`):** Eleven single-purpose TypeScript AWS Lambda handlers sharing core domain logic in `backend/shared/`:
+   - `get-health`, `get-air-quality`, `get-forecast`, `get-history`, `get-recommendations`, `search-locations`, `compare-locations`, `preferences`, `alerts`, `assistant`, and `scheduled-refresh`.
+3. **AWS Services & Data Layer:**
+   - **Amazon DynamoDB:** `AirQualityCache` (`location_key` PK rounded to 2 decimals, `timestamp` SK, `expires_at` TTL = 30 min), `UserPreferences` (`user_id` PK), and `Alerts` (`user_id` PK, `alert_id` SK), with automatic in-memory fallback locally.
+   - **Amazon SNS:** Email/SMS threshold subscriptions and alert publishing (`ALERTS_SNS_TOPIC_ARN`).
+   - **Amazon Bedrock:** Grounded AI Pollution Assistant (`ConverseCommand` via `@aws-sdk/client-bedrock-runtime`) with deterministic grounded fallback when unconfigured.
+   - **Amazon EventBridge:** Periodic `rate(30 minutes)` trigger for `scheduled-refresh` to warm `AirQualityCache` and evaluate DynamoDB `Alerts`.
+   - **Amazon CloudWatch:** Structured JSON Lambda logs, custom operational metrics (`PutMetricDataCommand`), and API Gateway 5XX alarm.
    - **External APIs:** Open-Meteo Air Quality, Open-Meteo Weather, Open-Meteo Geocoding, OpenStreetMap Nominatim, and optional CPCB (`data.gov.in`).

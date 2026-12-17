@@ -1,23 +1,58 @@
 import type {
   AirQualityResponseData,
+  AlertEvaluationItem,
+  AlertPollutant,
+  AlertRule,
   ApiEnvelope,
   ApiMeta,
+  AssistantResponse,
   CityComparisonItem,
   ForecastResponseData,
+  HealthStatusData,
+  HistoricalTrendsData,
   LocationPoint,
   RecommendationsResponseData,
+  UserPreferences,
 } from '../types/api';
 import type { IndiaHierarchyResponse } from '../types/hierarchy';
+import {
+  fallbackAirQuality,
+  fallbackAskAssistant,
+  fallbackCompareCities,
+  fallbackDeleteAlert,
+  fallbackEvaluateAlerts,
+  fallbackForecast,
+  fallbackGetPreferences,
+  fallbackHistory,
+  fallbackIndiaHierarchy,
+  fallbackListAlerts,
+  fallbackRecommendations,
+  fallbackSaveAlert,
+  fallbackSavePreferences,
+  fallbackSearchCities,
+} from './staticFallback';
 
 const BASE_URL = (import.meta.env.VITE_API_BASE_URL as string | undefined)?.replace(/\/$/, '') || '';
 
-async function requestApi<T>(path: string): Promise<{ data: T; meta: ApiMeta }> {
+async function requestApi<T>(path: string, init?: RequestInit): Promise<{ data: T; meta: ApiMeta }> {
   const url = `${BASE_URL}${path}`;
   const res = await fetch(url, {
-    headers: { Accept: 'application/json' },
+    ...init,
+    headers: {
+      Accept: 'application/json',
+      ...(init?.body ? { 'Content-Type': 'application/json' } : {}),
+      ...init?.headers,
+    },
   });
 
-  const json = (await res.json()) as ApiEnvelope<T>;
+  const text = await res.text();
+  let json: ApiEnvelope<T>;
+  try {
+    json = JSON.parse(text) as ApiEnvelope<T>;
+  } catch {
+    throw new Error(`BACKEND_UNAVAILABLE:${res.status}`);
+  }
+
   if (!res.ok || !json.success || !json.data) {
     throw new Error(json.error?.message || `Request failed with status ${res.status}`);
   }
@@ -34,65 +69,107 @@ async function requestApi<T>(path: string): Promise<{ data: T; meta: ApiMeta }> 
   };
 }
 
-export function fetchAirQuality(lat: number, lon: number, name: string, includeStations = false) {
-  const params = new URLSearchParams({
-    lat: String(lat),
-    lon: String(lon),
-    name,
-  });
-  params.set('city', name);
+function shouldUseStaticFallback(err: unknown): boolean {
+  if (BASE_URL) return false;
+  return err instanceof TypeError || (err instanceof Error && err.message.startsWith('BACKEND_UNAVAILABLE'));
+}
+
+export async function fetchHealthStatus(): Promise<HealthStatusData> {
+  try {
+    const res = await requestApi<HealthStatusData>('/api/health');
+    return res.data;
+  } catch {
+    return {
+      status: 'static-mode',
+      cache_mode: 'static-browser',
+      aws_integrations: {
+        dynamodb_cache: 'static-fallback',
+        dynamodb_preferences: 'localStorage-fallback',
+        dynamodb_alerts: 'localStorage-fallback',
+        sns_alerts: 'aws-sam-ready',
+        bedrock_assistant: 'browser-fallback',
+        cloudwatch_metrics: 'aws-sam-ready',
+        eventbridge_schedule: 'defined-in-sam',
+      },
+      timestamp: new Date().toISOString(),
+    };
+  }
+}
+
+export async function fetchAirQuality(lat: number, lon: number, name: string, includeStations = false) {
+  const params = new URLSearchParams({ lat: String(lat), lon: String(lon), name, city: name });
   if (includeStations) params.set('includeStations', 'true');
-  return requestApi<AirQualityResponseData>(`/api/air-quality?${params.toString()}`);
+  try {
+    return await requestApi<AirQualityResponseData>(`/api/air-quality?${params.toString()}`);
+  } catch (err) {
+    if (shouldUseStaticFallback(err)) return fallbackAirQuality(lat, lon, name);
+    throw err;
+  }
 }
 
-export function fetchForecast(lat: number, lon: number, name: string, hours = 24) {
-  const params = new URLSearchParams({
-    lat: String(lat),
-    lon: String(lon),
-    name,
-    hours: String(hours),
-  });
-  return requestApi<ForecastResponseData>(`/api/forecast?${params.toString()}`);
+export async function fetchForecast(lat: number, lon: number, name: string, hours = 24) {
+  const params = new URLSearchParams({ lat: String(lat), lon: String(lon), name, hours: String(hours) });
+  try {
+    return await requestApi<ForecastResponseData>(`/api/forecast?${params.toString()}`);
+  } catch (err) {
+    if (shouldUseStaticFallback(err)) return fallbackForecast(lat, lon, name, hours);
+    throw err;
+  }
 }
 
-export function fetchRecommendations(
-  lat: number,
-  lon: number,
-  name: string,
-  duration: 1 | 2 | 3
-) {
-  const params = new URLSearchParams({
-    lat: String(lat),
-    lon: String(lon),
-    name,
-    duration: String(duration),
-  });
-  return requestApi<RecommendationsResponseData>(`/api/recommendations?${params.toString()}`);
+export async function fetchHistory(lat: number, lon: number, name: string, days = 7) {
+  const params = new URLSearchParams({ lat: String(lat), lon: String(lon), name, days: String(days) });
+  try {
+    return await requestApi<HistoricalTrendsData>(`/api/history?${params.toString()}`);
+  } catch (err) {
+    if (shouldUseStaticFallback(err)) return fallbackHistory(lat, lon, name, days);
+    throw err;
+  }
 }
 
-export async function searchCities(
-  query: string,
-  stateName?: string,
-  countryCode = 'IN'
-): Promise<LocationPoint[]> {
+export async function fetchRecommendations(lat: number, lon: number, name: string, duration: 1 | 2 | 3) {
+  const params = new URLSearchParams({ lat: String(lat), lon: String(lon), name, duration: String(duration) });
+  try {
+    return await requestApi<RecommendationsResponseData>(`/api/recommendations?${params.toString()}`);
+  } catch (err) {
+    if (shouldUseStaticFallback(err)) return fallbackRecommendations(lat, lon, name, duration);
+    throw err;
+  }
+}
+
+export async function searchCities(query: string, stateName?: string, countryCode = 'IN'): Promise<LocationPoint[]> {
   const params = new URLSearchParams({ q: query, country: countryCode });
   if (stateName) params.set('state', stateName);
-  const res = await requestApi<{ results: LocationPoint[] }>(`/api/locations/search?${params.toString()}`);
-  return res.data.results;
+  try {
+    const res = await requestApi<{ results: LocationPoint[] }>(`/api/locations/search?${params.toString()}`);
+    return res.data.results;
+  } catch (err) {
+    if (shouldUseStaticFallback(err)) return fallbackSearchCities(query);
+    throw err;
+  }
 }
 
 export async function fetchIndiaHierarchy(): Promise<IndiaHierarchyResponse> {
-  const res = await requestApi<IndiaHierarchyResponse>('/api/locations/search?mode=hierarchy');
-  return res.data;
+  try {
+    const res = await requestApi<IndiaHierarchyResponse>('/api/locations/search?mode=hierarchy');
+    return res.data;
+  } catch (err) {
+    if (shouldUseStaticFallback(err)) return fallbackIndiaHierarchy();
+    throw err;
+  }
 }
 
 export async function reverseLookupLocation(lat: number, lon: number): Promise<LocationPoint> {
   const params = new URLSearchParams({ lat: String(lat), lon: String(lon) });
-  const res = await requestApi<{ results: LocationPoint[] }>(`/api/locations/search?${params.toString()}`);
-  return res.data.results[0] ?? { name: `Location (${lat.toFixed(2)}, ${lon.toFixed(2)})`, lat, lon };
+  try {
+    const res = await requestApi<{ results: LocationPoint[] }>(`/api/locations/search?${params.toString()}`);
+    return res.data.results[0] ?? { name: `Location (${lat.toFixed(2)}, ${lon.toFixed(2)})`, lat, lon };
+  } catch {
+    return { name: `Location (${lat.toFixed(2)}, ${lon.toFixed(2)})`, country: 'India', lat, lon };
+  }
 }
 
-export function fetchCityComparisons(locations?: LocationPoint[]) {
+export async function fetchCityComparisons(locations?: LocationPoint[]) {
   const params = new URLSearchParams();
   if (locations && locations.length > 0) {
     params.set(
@@ -101,7 +178,159 @@ export function fetchCityComparisons(locations?: LocationPoint[]) {
     );
   }
   const qs = params.toString();
-  return requestApi<{ comparisons: CityComparisonItem[] }>(
-    `/api/locations/compare${qs ? `?${qs}` : ''}`
-  );
+  try {
+    return await requestApi<{ comparisons: CityComparisonItem[] }>(`/api/locations/compare${qs ? `?${qs}` : ''}`);
+  } catch (err) {
+    if (shouldUseStaticFallback(err)) return fallbackCompareCities(locations);
+    throw err;
+  }
+}
+
+export async function fetchPreferences(userId = 'default-user'): Promise<{ preferences: UserPreferences; storage_mode: string }> {
+  try {
+    const res = await requestApi<{ preferences: UserPreferences; storage_mode: string }>(
+      `/api/preferences?user_id=${encodeURIComponent(userId)}`
+    );
+    return res.data;
+  } catch (err) {
+    if (shouldUseStaticFallback(err)) {
+      return { preferences: fallbackGetPreferences(userId), storage_mode: 'localStorage' };
+    }
+    throw err;
+  }
+}
+
+export async function savePreferences(
+  payload: Partial<UserPreferences> & { user_id?: string }
+): Promise<{ preferences: UserPreferences; storage_mode: string }> {
+  const userId = payload.user_id || 'default-user';
+  try {
+    const res = await requestApi<{ preferences: UserPreferences; storage_mode: string }>('/api/preferences', {
+      method: 'POST',
+      body: JSON.stringify({ ...payload, user_id: userId }),
+    });
+    return res.data;
+  } catch (err) {
+    if (shouldUseStaticFallback(err)) {
+      return { preferences: fallbackSavePreferences({ ...payload, user_id: userId }), storage_mode: 'localStorage' };
+    }
+    throw err;
+  }
+}
+
+export async function fetchAlerts(userId = 'default-user'): Promise<{
+  alerts: AlertRule[];
+  storage_mode: string;
+  sns_configured: boolean;
+}> {
+  try {
+    const res = await requestApi<{ alerts: AlertRule[]; storage_mode: string; sns_configured: boolean }>(
+      `/api/alerts?user_id=${encodeURIComponent(userId)}`
+    );
+    return res.data;
+  } catch (err) {
+    if (shouldUseStaticFallback(err)) {
+      return { alerts: fallbackListAlerts(), storage_mode: 'localStorage', sns_configured: false };
+    }
+    throw err;
+  }
+}
+
+export async function createAlertRule(payload: {
+  user_id?: string;
+  location_name: string;
+  lat: number;
+  lon: number;
+  pollutant: AlertPollutant;
+  threshold: number;
+  notification_destination: string;
+}): Promise<{ alert: AlertRule; sns_mode: string; initial_evaluation: AlertEvaluationItem | null; storage_mode: string }> {
+  const userId = payload.user_id || 'default-user';
+  try {
+    const res = await requestApi<{
+      alert: AlertRule;
+      sns_mode: string;
+      initial_evaluation: AlertEvaluationItem | null;
+      storage_mode: string;
+    }>('/api/alerts', {
+      method: 'POST',
+      body: JSON.stringify({ ...payload, user_id: userId }),
+    });
+    return res.data;
+  } catch (err) {
+    if (shouldUseStaticFallback(err)) {
+      const alert = fallbackSaveAlert({ ...payload, user_id: userId });
+      const evals = await fallbackEvaluateAlerts();
+      return {
+        alert,
+        sns_mode: 'local',
+        initial_evaluation: evals.find((e) => e.alert_id === alert.alert_id) ?? null,
+        storage_mode: 'localStorage',
+      };
+    }
+    throw err;
+  }
+}
+
+export async function evaluateUserAlerts(userId = 'default-user'): Promise<{
+  evaluated_count: number;
+  triggered_count: number;
+  evaluations: AlertEvaluationItem[];
+  sns_configured: boolean;
+}> {
+  try {
+    const res = await requestApi<{
+      evaluated_count: number;
+      triggered_count: number;
+      evaluations: AlertEvaluationItem[];
+      sns_configured: boolean;
+    }>(`/api/alerts/evaluate?user_id=${encodeURIComponent(userId)}`, { method: 'POST' });
+    return res.data;
+  } catch (err) {
+    if (shouldUseStaticFallback(err)) {
+      const evaluations = await fallbackEvaluateAlerts();
+      return {
+        evaluated_count: evaluations.length,
+        triggered_count: evaluations.filter((e) => e.triggered).length,
+        evaluations,
+        sns_configured: false,
+      };
+    }
+    throw err;
+  }
+}
+
+export async function deleteAlertRule(alertId: string, userId = 'default-user'): Promise<void> {
+  try {
+    await requestApi<{ deleted: boolean }>(
+      `/api/alerts?user_id=${encodeURIComponent(userId)}&alert_id=${encodeURIComponent(alertId)}`,
+      { method: 'DELETE' }
+    );
+  } catch (err) {
+    if (shouldUseStaticFallback(err)) {
+      fallbackDeleteAlert(alertId);
+      return;
+    }
+    throw err;
+  }
+}
+
+export async function askAssistant(payload: {
+  question: string;
+  lat: number;
+  lon: number;
+  name: string;
+  duration: 1 | 2 | 3;
+}): Promise<{ data: AssistantResponse; meta: ApiMeta }> {
+  try {
+    return await requestApi<AssistantResponse>('/api/assistant', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  } catch (err) {
+    if (shouldUseStaticFallback(err)) {
+      return fallbackAskAssistant(payload.question, payload.lat, payload.lon, payload.name, payload.duration);
+    }
+    throw err;
+  }
 }

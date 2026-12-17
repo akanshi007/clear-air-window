@@ -114,9 +114,88 @@ export interface CpcbStationReading {
 
 export interface ApiMeta {
   source: string;
-  data_type: 'model_forecast' | 'station_observation' | 'geocoding';
+  data_type: 'model_forecast' | 'station_observation' | 'geocoding' | 'historical_model_estimate' | 'system';
   aqi_methodology?: string;
   fetched_at: string;
   cache_hit: boolean;
   stale: boolean;
+}
+
+export interface SavedLocation extends LocationPoint {
+  id: string;
+  tag: 'Home' | 'College' | 'Office' | 'Favourite';
+}
+
+export type ActivityType = 'Walk' | 'Run' | 'Cycle' | 'Outdoor';
+
+export interface UserPreferences {
+  user_id: string;
+  preferred_location: LocationPoint | null;
+  activity_type: ActivityType;
+  activity_duration: 1 | 2 | 3;
+  pm25_threshold: number;
+  saved_locations: SavedLocation[];
+  updated_at: string;
+}
+
+export type AlertPollutant = 'pm2_5' | 'pm10' | 'us_aqi';
+
+export interface AlertRule {
+  alert_id: string;
+  user_id: string;
+  location_name: string;
+  lat: number;
+  lon: number;
+  pollutant: AlertPollutant;
+  threshold: number;
+  enabled: boolean;
+  notification_destination: string;
+  sns_subscription_arn?: string | null;
+  last_triggered_at?: string | null;
+  created_at: string;
+}
+
+export interface AlertEvaluationItem {
+  alert_id: string;
+  location_name: string;
+  pollutant: AlertPollutant;
+  threshold: number;
+  current_value: number | null;
+  triggered: boolean;
+  sns_published: boolean;
+  message: string;
+}
+
+export interface HistoricalDailyAverage {
+  date: string;
+  avg_pm25: number | null;
+  avg_pm10: number | null;
+  avg_us_aqi: number | null;
+  max_pm25: number | null;
+}
+
+export interface HistoricalHourlyPoint {
+  time: string;
+  pm2_5: number | null;
+  pm10: number | null;
+  us_aqi: number | null;
+}
+
+export interface HistoricalTrendsResult {
+  location: LocationPoint;
+  days: number;
+  overall_avg_pm25: number | null;
+  overall_avg_pm10: number | null;
+  weekly_trend: 'Rising' | 'Falling' | 'Stable' | 'Unknown';
+  comparison_note: string;
+  daily_averages: HistoricalDailyAverage[];
+  hourly: HistoricalHourlyPoint[];
+}
+
+export interface AssistantResponse {
+  answer: string;
+  provider: 'amazon-bedrock' | 'grounded-local-engine';
+  model_id: string;
+  grounded_facts: string[];
+  disclaimer: string;
 }

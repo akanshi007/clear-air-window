@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { fetchPreferences, savePreferences } from '../services/apiClient';
 import type { LocationPoint, SavedLocation } from '../types/api';
 
 const STORAGE_KEY = 'clear_air_window_saved_locations_v1';
@@ -23,6 +24,20 @@ export function useSavedLocations() {
   });
 
   useEffect(() => {
+    let active = true;
+    fetchPreferences()
+      .then((res) => {
+        if (active && res.preferences.saved_locations.length > 1) {
+          setSavedLocations(res.preferences.saved_locations);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  useEffect(() => {
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(savedLocations));
     } catch {
@@ -30,19 +45,28 @@ export function useSavedLocations() {
     }
   }, [savedLocations]);
 
+  function persistToBackend(next: SavedLocation[]) {
+    void savePreferences({ saved_locations: next }).catch(() => {});
+  }
+
   function saveLocation(loc: LocationPoint, tag: SavedLocation['tag'] = 'Favourite') {
     const id = `${loc.lat.toFixed(2)}_${loc.lon.toFixed(2)}`;
     setSavedLocations((prev) => {
       const existing = prev.find((item) => item.id === id);
-      if (existing) {
-        return prev.map((item) => (item.id === id ? { ...item, ...loc, tag } : item));
-      }
-      return [{ ...loc, id, tag }, ...prev].slice(0, 8);
+      const next = existing
+        ? prev.map((item) => (item.id === id ? { ...item, ...loc, tag } : item))
+        : [{ ...loc, id, tag }, ...prev].slice(0, 8);
+      persistToBackend(next);
+      return next;
     });
   }
 
   function removeLocation(id: string) {
-    setSavedLocations((prev) => prev.filter((item) => item.id !== id));
+    setSavedLocations((prev) => {
+      const next = prev.filter((item) => item.id !== id);
+      persistToBackend(next);
+      return next;
+    });
   }
 
   return { savedLocations, saveLocation, removeLocation };

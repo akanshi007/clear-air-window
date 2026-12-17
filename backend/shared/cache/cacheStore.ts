@@ -1,6 +1,6 @@
-import { DynamoDBClient } from '@aws-sdk/client-dynamodb';
-import { DynamoDBDocumentClient, PutCommand, QueryCommand } from '@aws-sdk/lib-dynamodb';
+import { PutCommand, QueryCommand } from '@aws-sdk/lib-dynamodb';
 import type { AirQualityBundle } from '../types/domain.js';
+import { getDynamoDocClient } from '../utils/awsClients.js';
 
 export interface CachedBundleLookup {
   bundle: AirQualityBundle;
@@ -34,20 +34,15 @@ class InMemoryCacheStore implements CacheStore {
 
 class DynamoDbCacheStore implements CacheStore {
   readonly mode = 'dynamodb' as const;
-  private readonly docClient: DynamoDBDocumentClient;
   private readonly tableName: string;
 
-  constructor(tableName: string, region?: string) {
+  constructor(tableName: string) {
     this.tableName = tableName;
-    const client = new DynamoDBClient({ region: region || process.env.AWS_REGION || 'ap-south-1' });
-    this.docClient = DynamoDBDocumentClient.from(client, {
-      marshallOptions: { removeUndefinedValues: true },
-    });
   }
 
   async getLatest(locationKey: string): Promise<CachedBundleLookup | null> {
     try {
-      const res = await this.docClient.send(
+      const res = await getDynamoDocClient().send(
         new QueryCommand({
           TableName: this.tableName,
           KeyConditionExpression: 'location_key = :lk AND begins_with(#ts, :prefix)',
@@ -84,7 +79,7 @@ class DynamoDbCacheStore implements CacheStore {
   async put(bundle: AirQualityBundle): Promise<void> {
     const sortKey = `BUNDLE#${bundle.fetched_at.slice(0, 16)}`;
     try {
-      await this.docClient.send(
+      await getDynamoDocClient().send(
         new PutCommand({
           TableName: this.tableName,
           Item: {
@@ -113,7 +108,7 @@ export function getCacheStore(): CacheStore {
   if (cachedInstance) return cachedInstance;
   const tableName = process.env.CACHE_TABLE_NAME?.trim();
   if (tableName) {
-    cachedInstance = new DynamoDbCacheStore(tableName, process.env.AWS_REGION);
+    cachedInstance = new DynamoDbCacheStore(tableName);
   } else {
     cachedInstance = new InMemoryCacheStore();
   }

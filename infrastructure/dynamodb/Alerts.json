@@ -1,0 +1,12 @@
+{
+  "TableName": "Alerts",
+  "BillingMode": "PAY_PER_REQUEST",
+  "AttributeDefinitions": [
+    { "AttributeName": "user_id", "AttributeType": "S" },
+    { "AttributeName": "alert_id", "AttributeType": "S" }
+  ],
+  "KeySchema": [
+    { "AttributeName": "user_id", "KeyType": "HASH" },
+    { "AttributeName": "alert_id", "KeyType": "RANGE" }
+  ]
+}

@@ -1,6 +1,6 @@
 AWSTemplateFormatVersion: '2010-09-09'
 Transform: AWS::Serverless-2016-10-31
-Description: Clear Air Window - Serverless Backend (API Gateway, Lambda, DynamoDB, CloudWatch)
+Description: Clear Air Window - Serverless AWS Architecture (API Gateway, Lambda, DynamoDB, SNS, EventBridge, Bedrock, CloudWatch)
 
 Parameters:
   DataGovApiKey:
@@ -8,6 +8,14 @@ Parameters:
     Default: ''
     NoEcho: true
     Description: Optional data.gov.in API key for live CPCB monitoring stations
+  BedrockModelId:
+    Type: String
+    Default: 'amazon.nova-lite-v1:0'
+    Description: Amazon Bedrock foundation model ID for the AI Pollution Assistant
+  CloudWatchNamespace:
+    Type: String
+    Default: 'ClearAirWindow'
+    Description: Custom Amazon CloudWatch metrics namespace
 
 Globals:
   Function:
@@ -19,6 +27,12 @@ Globals:
     Environment:
       Variables:
         CACHE_TABLE_NAME: !Ref AirQualityCacheTable
+        PREFERENCES_TABLE_NAME: !Ref UserPreferencesTable
+        ALERTS_TABLE_NAME: !Ref AlertsTable
+        ALERTS_SNS_TOPIC_ARN: !Ref PollutionAlertsTopic
+        BEDROCK_MODEL_ID: !Ref BedrockModelId
+        ENABLE_CLOUDWATCH_METRICS: 'true'
+        CLOUDWATCH_NAMESPACE: !Ref CloudWatchNamespace
         CACHE_TTL_SECONDS: '1800'
         UPSTREAM_TIMEOUT_MS: '5000'
         DATA_GOV_API_KEY: !Ref DataGovApiKey
@@ -36,6 +50,7 @@ Resources:
         AllowMethods:
           - GET
           - POST
+          - DELETE
           - OPTIONS
         AllowHeaders:
           - Content-Type
@@ -59,6 +74,40 @@ Resources:
       TimeToLiveSpecification:
         AttributeName: expires_at
         Enabled: true
+
+  UserPreferencesTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: !Sub '${AWS::StackName}-UserPreferences'
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: user_id
+          AttributeType: S
+      KeySchema:
+        - AttributeName: user_id
+          KeyType: HASH
+
+  AlertsTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: !Sub '${AWS::StackName}-Alerts'
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: user_id
+          AttributeType: S
+        - AttributeName: alert_id
+          AttributeType: S
+      KeySchema:
+        - AttributeName: user_id
+          KeyType: HASH
+        - AttributeName: alert_id
+          KeyType: RANGE
+
+  PollutionAlertsTopic:
+    Type: AWS::SNS::Topic
+    Properties:
+      TopicName: !Sub '${AWS::StackName}-PollutionAlerts'
+      DisplayName: Clear Air Window Alerts
 
   GetHealthFunction:
     Type: AWS::Serverless::Function
@@ -89,6 +138,7 @@ Resources:
       Policies:
         - DynamoDBCrudPolicy:
             TableName: !Ref AirQualityCacheTable
+        - CloudWatchPutMetricPolicy: {}
       Events:
         GetAirQualityApi:
           Type: HttpApi
@@ -113,6 +163,7 @@ Resources:
       Policies:
         - DynamoDBCrudPolicy:
             TableName: !Ref AirQualityCacheTable
+        - CloudWatchPutMetricPolicy: {}
       Events:
         GetForecastApi:
           Type: HttpApi
@@ -129,6 +180,27 @@ Resources:
         EntryPoints:
           - functions/get-forecast/index.ts
 
+  GetHistoryFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: ../backend/
+      Handler: functions/get-history/index.handler
+      Events:
+        GetHistoryApi:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref ClearAirApi
+            Path: /api/history
+            Method: GET
+    Metadata:
+      BuildMethod: esbuild
+      BuildProperties:
+        Minify: true
+        Target: es2022
+        Sourcemap: true
+        EntryPoints:
+          - functions/get-history/index.ts
+
   GetRecommendationsFunction:
     Type: AWS::Serverless::Function
     Properties:
@@ -137,6 +209,7 @@ Resources:
       Policies:
         - DynamoDBCrudPolicy:
             TableName: !Ref AirQualityCacheTable
+        - CloudWatchPutMetricPolicy: {}
       Events:
         GetRecommendationsApi:
           Type: HttpApi
@@ -182,6 +255,7 @@ Resources:
       Policies:
         - DynamoDBCrudPolicy:
             TableName: !Ref AirQualityCacheTable
+        - CloudWatchPutMetricPolicy: {}
       Events:
         CompareLocationsApi:
           Type: HttpApi
@@ -198,6 +272,166 @@ Resources:
         EntryPoints:
           - functions/compare-locations/index.ts
 
+  PreferencesFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: ../backend/
+      Handler: functions/preferences/index.handler
+      Policies:
+        - DynamoDBCrudPolicy:
+            TableName: !Ref UserPreferencesTable
+      Events:
+        GetPreferencesApi:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref ClearAirApi
+            Path: /api/preferences
+            Method: GET
+        PostPreferencesApi:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref ClearAirApi
+            Path: /api/preferences
+            Method: POST
+    Metadata:
+      BuildMethod: esbuild
+      BuildProperties:
+        Minify: true
+        Target: es2022
+        Sourcemap: true
+        EntryPoints:
+          - functions/preferences/index.ts
+
+  AlertsFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: ../backend/
+      Handler: functions/alerts/index.handler
+      Policies:
+        - DynamoDBCrudPolicy:
+            TableName: !Ref AlertsTable
+        - DynamoDBCrudPolicy:
+            TableName: !Ref AirQualityCacheTable
+        - SNSPublishMessagePolicy:
+            TopicName: !GetAtt PollutionAlertsTopic.TopicName
+        - Statement:
+            - Effect: Allow
+              Action:
+                - sns:Subscribe
+              Resource: !Ref PollutionAlertsTopic
+        - CloudWatchPutMetricPolicy: {}
+      Events:
+        GetAlertsApi:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref ClearAirApi
+            Path: /api/alerts
+            Method: GET
+        PostAlertsApi:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref ClearAirApi
+            Path: /api/alerts
+            Method: POST
+        EvaluateAlertsApi:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref ClearAirApi
+            Path: /api/alerts/evaluate
+            Method: POST
+        DeleteAlertsApi:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref ClearAirApi
+            Path: /api/alerts
+            Method: DELETE
+    Metadata:
+      BuildMethod: esbuild
+      BuildProperties:
+        Minify: true
+        Target: es2022
+        Sourcemap: true
+        EntryPoints:
+          - functions/alerts/index.ts
+
+  AssistantFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: ../backend/
+      Handler: functions/assistant/index.handler
+      Timeout: 20
+      Policies:
+        - DynamoDBCrudPolicy:
+            TableName: !Ref AirQualityCacheTable
+        - CloudWatchPutMetricPolicy: {}
+        - Statement:
+            - Effect: Allow
+              Action:
+                - bedrock:InvokeModel
+              Resource: '*'
+      Events:
+        PostAssistantApi:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref ClearAirApi
+            Path: /api/assistant
+            Method: POST
+    Metadata:
+      BuildMethod: esbuild
+      BuildProperties:
+        Minify: true
+        Target: es2022
+        Sourcemap: true
+        EntryPoints:
+          - functions/assistant/index.ts
+
+  ScheduledRefreshFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: ../backend/
+      Handler: functions/scheduled-refresh/index.handler
+      Timeout: 30
+      Policies:
+        - DynamoDBCrudPolicy:
+            TableName: !Ref AirQualityCacheTable
+        - DynamoDBCrudPolicy:
+            TableName: !Ref AlertsTable
+        - SNSPublishMessagePolicy:
+            TopicName: !GetAtt PollutionAlertsTopic.TopicName
+        - CloudWatchPutMetricPolicy: {}
+      Events:
+        PeriodicAirQualityRefresh:
+          Type: Schedule
+          Properties:
+            Schedule: rate(30 minutes)
+            Description: Refresh AirQualityCache and evaluate SNS pollution threshold alerts
+            Enabled: true
+    Metadata:
+      BuildMethod: esbuild
+      BuildProperties:
+        Minify: true
+        Target: es2022
+        Sourcemap: true
+        EntryPoints:
+          - functions/scheduled-refresh/index.ts
+
+  ApiGatewayErrorAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmName: !Sub '${AWS::StackName}-Api5xxAlarm'
+      AlarmDescription: Triggers if API Gateway HTTP API emits 5XX errors
+      Namespace: AWS/ApiGateway
+      MetricName: 5xx
+      Dimensions:
+        - Name: ApiId
+          Value: !Ref ClearAirApi
+      Statistic: Sum
+      Period: 300
+      EvaluationPeriods: 1
+      Threshold: 3
+      ComparisonOperator: GreaterThanOrEqualToThreshold
+      TreatMissingData: notBreaching
+
 Outputs:
   ApiBaseUrl:
     Description: Base URL for Clear Air Window API Gateway HTTP API
@@ -205,3 +439,12 @@ Outputs:
   CacheTableName:
     Description: DynamoDB AirQualityCache table name
     Value: !Ref AirQualityCacheTable
+  PreferencesTableName:
+    Description: DynamoDB UserPreferences table name
+    Value: !Ref UserPreferencesTable
+  AlertsTableName:
+    Description: DynamoDB Alerts table name
+    Value: !Ref AlertsTable
+  PollutionAlertsTopicArn:
+    Description: Amazon SNS Topic ARN for threshold notifications
+    Value: !Ref PollutionAlertsTopic
