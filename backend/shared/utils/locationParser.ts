@@ -8,6 +8,7 @@ const HINDI_CITY_MAP: Record<string, string> = {
   कोलकाता: 'Kolkata',
   कलकत्ता: 'Kolkata',
   गोरखपुर: 'Gorakhpur',
+  बरगदवा: 'Bargadwa',
   लखनऊ: 'Lucknow',
   जयपुर: 'Jaipur',
   पटना: 'Patna',

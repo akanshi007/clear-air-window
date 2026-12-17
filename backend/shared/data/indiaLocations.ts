@@ -78,6 +78,7 @@ export const INDIA_STATES_AND_PLACES: IndiaStateEntry[] = [
       { name: 'Lucknow', admin1: 'Uttar Pradesh', country: 'India', lat: 26.8467, lon: 80.9462, timezone: 'Asia/Kolkata' },
       { name: 'Mirzapur', admin1: 'Uttar Pradesh', country: 'India', lat: 25.1449, lon: 82.5653, timezone: 'Asia/Kolkata' },
       { name: 'Gorakhpur', admin1: 'Uttar Pradesh', country: 'India', lat: 26.7606, lon: 83.3732, timezone: 'Asia/Kolkata' },
+      { name: 'Bargadwa', admin1: 'Gorakhpur, Uttar Pradesh', country: 'India', lat: 26.8041, lon: 83.3526, timezone: 'Asia/Kolkata' },
       { name: 'Noida', admin1: 'Uttar Pradesh', country: 'India', lat: 28.5355, lon: 77.391, timezone: 'Asia/Kolkata' },
       { name: 'Ghaziabad', admin1: 'Uttar Pradesh', country: 'India', lat: 28.6692, lon: 77.4538, timezone: 'Asia/Kolkata' },
       { name: 'Kanpur', admin1: 'Uttar Pradesh', country: 'India', lat: 26.4499, lon: 80.3319, timezone: 'Asia/Kolkata' },

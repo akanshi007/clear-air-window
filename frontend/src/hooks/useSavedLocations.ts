@@ -11,13 +11,33 @@ const DEFAULT_SAVED: SavedLocation[] = [
   { id: 'bengaluru-default', name: 'Bengaluru', admin1: 'Karnataka', country: 'India', lat: 12.9716, lon: 77.5946, tag: 'Office' },
 ];
 
+function capitalizePlace(name: string): string {
+  return name
+    .normalize('NFKD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .trim()
+    .split(/\s+/)
+    .map((w) => (w ? w.charAt(0).toUpperCase() + w.slice(1) : w))
+    .join(' ');
+}
+
+function normalizeSavedLocation(loc: SavedLocation): SavedLocation {
+  return {
+    ...loc,
+    name: capitalizePlace(loc.name),
+    admin1: loc.admin1 ? capitalizePlace(loc.admin1) : loc.admin1,
+  };
+}
+
 export function useSavedLocations() {
   const [savedLocations, setSavedLocations] = useState<SavedLocation[]>(() => {
     try {
       const raw = localStorage.getItem(STORAGE_KEY);
       if (!raw) return DEFAULT_SAVED;
       const parsed = JSON.parse(raw) as SavedLocation[];
-      return Array.isArray(parsed) && parsed.length > 0 ? parsed : DEFAULT_SAVED;
+      return Array.isArray(parsed) && parsed.length > 0
+        ? parsed.map(normalizeSavedLocation)
+        : DEFAULT_SAVED;
     } catch {
       return DEFAULT_SAVED;
     }
@@ -28,7 +48,7 @@ export function useSavedLocations() {
     fetchPreferences()
       .then((res) => {
         if (active && res.preferences.saved_locations.length > 1) {
-          setSavedLocations(res.preferences.saved_locations);
+          setSavedLocations(res.preferences.saved_locations.map(normalizeSavedLocation));
         }
       })
       .catch(() => {});
@@ -50,12 +70,17 @@ export function useSavedLocations() {
   }
 
   function saveLocation(loc: LocationPoint, tag: SavedLocation['tag'] = 'Favourite') {
-    const id = `${loc.lat.toFixed(2)}_${loc.lon.toFixed(2)}`;
+    const cleanLoc: LocationPoint = {
+      ...loc,
+      name: capitalizePlace(loc.name),
+      admin1: loc.admin1 ? capitalizePlace(loc.admin1) : loc.admin1,
+    };
+    const id = `${cleanLoc.lat.toFixed(2)}_${cleanLoc.lon.toFixed(2)}`;
     setSavedLocations((prev) => {
       const existing = prev.find((item) => item.id === id);
       const next = existing
-        ? prev.map((item) => (item.id === id ? { ...item, ...loc, tag } : item))
-        : [{ ...loc, id, tag }, ...prev].slice(0, 8);
+        ? prev.map((item) => (item.id === id ? { ...item, ...cleanLoc, tag } : item))
+        : [{ ...cleanLoc, id, tag }, ...prev].slice(0, 8);
       persistToBackend(next);
       return next;
     });

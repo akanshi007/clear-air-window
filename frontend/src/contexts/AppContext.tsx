@@ -109,10 +109,29 @@ export function AppProvider({ children }: { children: ReactNode }) {
     }
   }, [theme]);
 
+function normalizeLocName(loc: LocationPoint): LocationPoint {
+  const cap = (s: string) =>
+    s
+      .normalize('NFKD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .trim()
+      .split(/\s+/)
+      .map((w) => (w ? w.charAt(0).toUpperCase() + w.slice(1) : w))
+      .join(' ');
+  return {
+    ...loc,
+    name: cap(loc.name),
+    admin1: loc.admin1 ? cap(loc.admin1) : loc.admin1,
+  };
+}
+
   const { savedLocations, saveLocation, removeLocation } = useSavedLocations();
-  const [selectedLocation, setSelectedLocation] = useState<LocationPoint>(
-    savedLocations[0] ?? DEFAULT_LOCATION
+  const [selectedLocation, setSelectedLocationState] = useState<LocationPoint>(
+    normalizeLocName(savedLocations[0] ?? DEFAULT_LOCATION)
   );
+  const setSelectedLocation = useCallback((loc: LocationPoint) => {
+    setSelectedLocationState(normalizeLocName(loc));
+  }, []);
   const [duration, setDuration] = useState<1 | 2 | 3>(2);
 
   const { airQuality, forecast, recommendations, meta, loading, error, refresh } =

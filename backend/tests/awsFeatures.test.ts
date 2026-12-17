@@ -337,6 +337,7 @@ test('alerts handler validates deletions and rejects invalid threshold', async (
   assert.equal(extractMentionedLocation('pragadva', [], 'Kolkata'), 'Pragadva');
   assert.equal(cleanPlaceName('Mirzāpur'), 'Mirzapur');
   assert.equal(cleanPlaceName('Mainpuri district'), 'Mainpuri District');
+  assert.equal(cleanPlaceName('bargadwa'), 'Bargadwa');
 });
 
 test('grounded pollution assistant answers strictly from live context', async () => {
