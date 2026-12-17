@@ -219,7 +219,7 @@ export function Navbar() {
               className="inline-flex min-h-[40px] items-center gap-1.5 rounded-[10px] border border-[var(--border-subtle)] bg-[var(--bg-surface-alt)] px-3 text-xs font-semibold text-[var(--text-primary)]"
             >
               <User className="h-3.5 w-3.5 text-[var(--accent)]" aria-hidden="true" />
-              <span>{userProfile ? `${userProfile.first_name}'s Account` : 'Sign In / Google ID'}</span>
+              <span>{userProfile ? `${userProfile.first_name}'s Account` : 'Sign In'}</span>
             </button>
             <ThemeToggle theme={theme} onChange={setTheme} showLabelsAlways />
           </div>

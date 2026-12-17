@@ -66,7 +66,7 @@ export function SettingsPage() {
               </h2>
               {userProfile && (
                 <span className="rounded-full bg-[var(--accent-soft)] px-2.5 py-0.5 text-[11px] font-semibold text-[var(--accent)]">
-                  {userProfile.auth_provider === 'google' ? 'Google ID' : 'Personal Account'}
+                  Personal Account
                 </span>
               )}
             </div>
@@ -89,7 +89,7 @@ export function SettingsPage() {
               </div>
             ) : (
               <p className="text-xs text-[var(--text-secondary)]">
-                Sign in with your name, mobile number, and email (or Google ID) to personalize AI replies and in-app activity alerts.
+                Sign in with your name, mobile number, and email to personalize AI replies and in-app activity alerts.
               </p>
             )}
           </div>
@@ -111,7 +111,7 @@ export function SettingsPage() {
               className="inline-flex h-9 items-center gap-1.5 rounded-[10px] bg-[var(--accent)] px-4 text-xs font-semibold text-[var(--accent-ink)] hover:bg-[var(--accent-hover)]"
             >
               <UserCheck className="h-3.5 w-3.5" aria-hidden="true" />
-              {userProfile ? 'Edit Profile' : 'Sign In / Google ID'}
+              {userProfile ? 'Edit Profile' : 'Sign In'}
             </button>
           </div>
         </div>
