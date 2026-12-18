@@ -292,7 +292,7 @@ export function AiChatPage() {
       <LocationHeader />
       <section
         aria-label="Multilingual AI Air Quality Chat"
-        className="mx-auto flex max-w-3xl flex-col rounded-[20px] bg-[var(--bg-surface)] shadow-sm"
+        className="mx-auto flex max-w-3xl flex-col rounded-[20px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] shadow-[var(--card-shadow)]"
       >
       <div className="flex flex-wrap items-center justify-between gap-2.5 border-b border-[var(--border-subtle)] px-4 py-3 sm:gap-3 sm:px-5 sm:py-3.5">
         <div>

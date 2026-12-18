@@ -63,7 +63,7 @@ export function BestWindowSection({
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.35 }}
       style={{ background: 'var(--mint-gradient)' }}
-      className="rounded-[22px] p-5 sm:rounded-[24px] sm:p-8 lg:p-10"
+      className="rounded-[22px] border border-[var(--accent-border)] p-5 shadow-[var(--card-shadow)] sm:rounded-[24px] sm:p-8 lg:p-10"
     >
       <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
@@ -113,7 +113,7 @@ export function BestWindowSection({
           {/* Left: Top #1 Highlight + #2/#3 Alternatives */}
           <div className="flex flex-col justify-between space-y-5 lg:col-span-6">
             {primary && (
-              <div className="rounded-[20px] bg-[var(--bg-surface)] p-4 shadow-sm sm:p-6">
+              <div className="rounded-[20px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 shadow-[var(--card-shadow)] sm:p-6">
                 <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
                   <span className="font-bold uppercase tracking-wider text-[var(--accent)]">
                     Best Available Window · {primary.duration_hours}h
@@ -167,7 +167,7 @@ export function BestWindowSection({
                 {alternatives.map((rec) => (
                   <div
                     key={`${rec.rank}-${rec.start}`}
-                    className="rounded-[16px] bg-[var(--bg-surface)]/80 p-4"
+                    className="rounded-[16px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 shadow-[var(--card-shadow)]"
                   >
                     <div className="flex items-center justify-between text-xs text-[var(--text-muted)]">
                       <span className="font-semibold">Alternative #{rec.rank}</span>
@@ -186,7 +186,7 @@ export function BestWindowSection({
           </div>
 
           {/* Right: Hourly Forecast Visualization Highlighting Recommended Window */}
-          <div className="flex flex-col justify-between rounded-[20px] bg-[var(--bg-surface)] p-4 shadow-sm sm:p-6 lg:col-span-6">
+          <div className="flex flex-col justify-between rounded-[20px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 shadow-[var(--card-shadow)] sm:p-6 lg:col-span-6">
             <div>
               <div className="flex items-center justify-between gap-2">
                 <h3 className="text-sm font-semibold text-[var(--text-primary)]">

@@ -57,7 +57,7 @@ export function SettingsPage() {
       </div>
 
       {/* Account & Notification Contact */}
-      <section className="space-y-4 rounded-[20px] bg-[var(--bg-surface)] p-4 sm:p-6">
+      <section className="space-y-4 rounded-[20px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 shadow-[var(--card-shadow)] sm:p-6">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div className="space-y-1">
             <div className="flex items-center gap-2">
@@ -118,7 +118,7 @@ export function SettingsPage() {
       </section>
 
       {/* Appearance & Duration */}
-      <section className="space-y-5 rounded-[20px] bg-[var(--bg-surface)] p-4 sm:p-6">
+      <section className="space-y-5 rounded-[20px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 shadow-[var(--card-shadow)] sm:p-6">
         <div className="flex flex-wrap items-center justify-between gap-4 border-b border-[var(--border-subtle)] pb-5">
           <div>
             <h2 className="text-base font-semibold text-[var(--text-primary)]">Visual Theme</h2>
@@ -170,7 +170,7 @@ export function SettingsPage() {
       </section>
 
       {/* Saved Locations */}
-      <section className="space-y-4 rounded-[20px] bg-[var(--bg-surface)] p-4 sm:p-6">
+      <section className="space-y-4 rounded-[20px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 shadow-[var(--card-shadow)] sm:p-6">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h2 className="text-base font-semibold text-[var(--text-primary)]">Saved Locations</h2>

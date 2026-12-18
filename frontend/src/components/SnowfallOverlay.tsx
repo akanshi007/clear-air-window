@@ -1,7 +1,10 @@
+import type { CSSProperties } from 'react';
+
 interface CrystalFlake {
   left: string;
   delay: string;
   duration: string;
+  reducedTop: string;
   size: number;
   kind: 'crystal' | 'crystal-soft' | 'snowdot' | 'green' | 'red';
   opacity?: number;
@@ -9,40 +12,40 @@ interface CrystalFlake {
 
 const CRYSTAL_FLAKES: CrystalFlake[] = [
   // Left window edge (rich ice crystals + subtle holiday sparkle)
-  { left: '1.2%', delay: '-1.2s', duration: '10.5s', size: 24, kind: 'crystal' },
-  { left: '2.8%', delay: '-6.4s', duration: '12.5s', size: 16, kind: 'crystal-soft' },
-  { left: '4.5%', delay: '-3.1s', duration: '11.2s', size: 22, kind: 'crystal' },
-  { left: '6.2%', delay: '-8.2s', duration: '13.4s', size: 10, kind: 'snowdot' },
-  { left: '7.8%', delay: '-4.6s', duration: '11.8s', size: 26, kind: 'crystal' },
-  { left: '9.6%', delay: '-10.1s', duration: '14.2s', size: 18, kind: 'crystal-soft' },
-  { left: '11.4%', delay: '-2.3s', duration: '12.8s', size: 8, kind: 'green' },
-  { left: '3.6%', delay: '-7.5s', duration: '12.0s', size: 8, kind: 'red' },
-  { left: '5.5%', delay: '-0.5s', duration: '10.6s', size: 11, kind: 'snowdot' },
+  { left: '1.2%', delay: '-1.2s', duration: '10.5s', reducedTop: '14vh', size: 24, kind: 'crystal' },
+  { left: '2.8%', delay: '-6.4s', duration: '12.5s', reducedTop: '34vh', size: 16, kind: 'crystal-soft' },
+  { left: '4.5%', delay: '-3.1s', duration: '11.2s', reducedTop: '52vh', size: 22, kind: 'crystal' },
+  { left: '6.2%', delay: '-8.2s', duration: '13.4s', reducedTop: '72vh', size: 10, kind: 'snowdot' },
+  { left: '7.8%', delay: '-4.6s', duration: '11.8s', reducedTop: '24vh', size: 26, kind: 'crystal' },
+  { left: '9.6%', delay: '-10.1s', duration: '14.2s', reducedTop: '62vh', size: 18, kind: 'crystal-soft' },
+  { left: '11.4%', delay: '-2.3s', duration: '12.8s', reducedTop: '44vh', size: 8, kind: 'green' },
+  { left: '3.6%', delay: '-7.5s', duration: '12.0s', reducedTop: '84vh', size: 8, kind: 'red' },
+  { left: '5.5%', delay: '-0.5s', duration: '10.6s', reducedTop: '19vh', size: 11, kind: 'snowdot' },
 
   // Open canvas lanes (strictly z-0 behind cards & text, visible in gaps and on phones)
-  { left: '16%', delay: '-5.4s', duration: '13.6s', size: 20, kind: 'crystal-soft', opacity: 0.52 },
-  { left: '23%', delay: '-1.9s', duration: '14.8s', size: 16, kind: 'crystal', opacity: 0.45 },
-  { left: '31%', delay: '-9.3s', duration: '12.9s', size: 22, kind: 'crystal-soft', opacity: 0.42 },
-  { left: '39%', delay: '-3.8s', duration: '15.2s', size: 15, kind: 'crystal', opacity: 0.4 },
-  { left: '48%', delay: '-7.1s', duration: '13.2s', size: 20, kind: 'crystal-soft', opacity: 0.42 },
-  { left: '56%', delay: '-0.8s', duration: '14.4s', size: 17, kind: 'crystal', opacity: 0.42 },
-  { left: '65%', delay: '-10.6s', duration: '12.6s', size: 23, kind: 'crystal-soft', opacity: 0.45 },
-  { left: '74%', delay: '-4.2s', duration: '14.0s', size: 16, kind: 'crystal', opacity: 0.45 },
-  { left: '82%', delay: '-8.7s', duration: '13.1s', size: 21, kind: 'crystal-soft', opacity: 0.52 },
-  { left: '27%', delay: '-11.2s', duration: '13.8s', size: 8, kind: 'snowdot', opacity: 0.55 },
-  { left: '61%', delay: '-6.0s', duration: '12.4s', size: 9, kind: 'snowdot', opacity: 0.55 },
-  { left: '78%', delay: '-2.2s', duration: '11.9s', size: 8, kind: 'snowdot', opacity: 0.6 },
+  { left: '16%', delay: '-5.4s', duration: '13.6s', reducedTop: '16vh', size: 20, kind: 'crystal-soft', opacity: 0.55 },
+  { left: '23%', delay: '-1.9s', duration: '14.8s', reducedTop: '42vh', size: 16, kind: 'crystal', opacity: 0.48 },
+  { left: '31%', delay: '-9.3s', duration: '12.9s', reducedTop: '74vh', size: 22, kind: 'crystal-soft', opacity: 0.45 },
+  { left: '39%', delay: '-3.8s', duration: '15.2s', reducedTop: '28vh', size: 15, kind: 'crystal', opacity: 0.44 },
+  { left: '48%', delay: '-7.1s', duration: '13.2s', reducedTop: '58vh', size: 20, kind: 'crystal-soft', opacity: 0.45 },
+  { left: '56%', delay: '-0.8s', duration: '14.4s', reducedTop: '18vh', size: 17, kind: 'crystal', opacity: 0.45 },
+  { left: '65%', delay: '-10.6s', duration: '12.6s', reducedTop: '66vh', size: 23, kind: 'crystal-soft', opacity: 0.48 },
+  { left: '74%', delay: '-4.2s', duration: '14.0s', reducedTop: '36vh', size: 16, kind: 'crystal', opacity: 0.48 },
+  { left: '82%', delay: '-8.7s', duration: '13.1s', reducedTop: '54vh', size: 21, kind: 'crystal-soft', opacity: 0.55 },
+  { left: '27%', delay: '-11.2s', duration: '13.8s', reducedTop: '82vh', size: 8, kind: 'snowdot', opacity: 0.58 },
+  { left: '61%', delay: '-6.0s', duration: '12.4s', reducedTop: '46vh', size: 9, kind: 'snowdot', opacity: 0.58 },
+  { left: '78%', delay: '-2.2s', duration: '11.9s', reducedTop: '22vh', size: 8, kind: 'snowdot', opacity: 0.62 },
 
   // Right window edge (rich ice crystals + subtle holiday sparkle)
-  { left: '88.4%', delay: '-3.4s', duration: '13.5s', size: 18, kind: 'crystal-soft' },
-  { left: '90.2%', delay: '-9.1s', duration: '11.4s', size: 25, kind: 'crystal' },
-  { left: '91.8%', delay: '-1.6s', duration: '12.9s', size: 11, kind: 'snowdot' },
-  { left: '93.5%', delay: '-6.8s', duration: '10.6s', size: 21, kind: 'crystal' },
-  { left: '95.1%', delay: '-4.4s', duration: '13.1s', size: 17, kind: 'crystal-soft' },
-  { left: '96.6%', delay: '-10.4s', duration: '11.6s', size: 26, kind: 'crystal' },
-  { left: '98.1%', delay: '-2.1s', duration: '12.4s', size: 15, kind: 'crystal-soft' },
-  { left: '92.6%', delay: '-7.9s', duration: '12.2s', size: 8, kind: 'red' },
-  { left: '95.9%', delay: '-0.9s', duration: '11.0s', size: 8, kind: 'green' },
+  { left: '88.4%', delay: '-3.4s', duration: '13.5s', reducedTop: '30vh', size: 18, kind: 'crystal-soft' },
+  { left: '90.2%', delay: '-9.1s', duration: '11.4s', reducedTop: '68vh', size: 25, kind: 'crystal' },
+  { left: '91.8%', delay: '-1.6s', duration: '12.9s', reducedTop: '16vh', size: 11, kind: 'snowdot' },
+  { left: '93.5%', delay: '-6.8s', duration: '10.6s', reducedTop: '48vh', size: 21, kind: 'crystal' },
+  { left: '95.1%', delay: '-4.4s', duration: '13.1s', reducedTop: '78vh', size: 17, kind: 'crystal-soft' },
+  { left: '96.6%', delay: '-10.4s', duration: '11.6s', reducedTop: '22vh', size: 26, kind: 'crystal' },
+  { left: '98.1%', delay: '-2.1s', duration: '12.4s', reducedTop: '58vh', size: 15, kind: 'crystal-soft' },
+  { left: '92.6%', delay: '-7.9s', duration: '12.2s', reducedTop: '84vh', size: 8, kind: 'red' },
+  { left: '95.9%', delay: '-0.9s', duration: '11.0s', reducedTop: '38vh', size: 8, kind: 'green' },
 ];
 
 const FAIRY_LIGHTS = [
@@ -129,11 +132,14 @@ export function SnowfallOverlay() {
         <span
           key={`snow-${idx}`}
           className="snowflake-dot select-none"
-          style={{
-            left: flake.left,
-            animationDelay: flake.delay,
-            animationDuration: flake.duration,
-          }}
+          style={
+            {
+              left: flake.left,
+              animationDelay: flake.delay,
+              animationDuration: flake.duration,
+              '--reduced-top': flake.reducedTop,
+            } as CSSProperties
+          }
         >
           <span className="block" style={{ opacity: flake.opacity ?? 1 }}>
             {flake.kind === 'crystal' ? (

@@ -48,7 +48,7 @@ export function ThemeToggle({ theme, onChange, showLabelsAlways = false }: Theme
             }`}
           >
             {renderIcon(opt.id)}
-            <span className={showLabelsAlways ? 'inline' : 'hidden xl:inline'}>{opt.label}</span>
+            <span className={showLabelsAlways ? 'inline' : 'hidden lg:inline'}>{opt.label}</span>
           </button>
         );
       })}
