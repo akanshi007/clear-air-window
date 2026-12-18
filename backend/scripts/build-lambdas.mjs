@@ -6,9 +6,14 @@ const functions = [
   'get-health',
   'get-air-quality',
   'get-forecast',
+  'get-history',
   'get-recommendations',
   'search-locations',
   'compare-locations',
+  'preferences',
+  'alerts',
+  'assistant',
+  'scheduled-refresh',
 ];
 
 for (const fn of functions) {

@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { fetchPreferences, savePreferences } from '../services/apiClient';
 import type { LocationPoint, SavedLocation } from '../types/api';
 
 const STORAGE_KEY = 'clear_air_window_saved_locations_v1';
@@ -10,17 +11,51 @@ const DEFAULT_SAVED: SavedLocation[] = [
   { id: 'bengaluru-default', name: 'Bengaluru', admin1: 'Karnataka', country: 'India', lat: 12.9716, lon: 77.5946, tag: 'Office' },
 ];
 
+function capitalizePlace(name: string): string {
+  return name
+    .normalize('NFKD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .trim()
+    .split(/\s+/)
+    .map((w) => (w ? w.charAt(0).toUpperCase() + w.slice(1) : w))
+    .join(' ');
+}
+
+function normalizeSavedLocation(loc: SavedLocation): SavedLocation {
+  return {
+    ...loc,
+    name: capitalizePlace(loc.name),
+    admin1: loc.admin1 ? capitalizePlace(loc.admin1) : loc.admin1,
+  };
+}
+
 export function useSavedLocations() {
   const [savedLocations, setSavedLocations] = useState<SavedLocation[]>(() => {
     try {
       const raw = localStorage.getItem(STORAGE_KEY);
       if (!raw) return DEFAULT_SAVED;
       const parsed = JSON.parse(raw) as SavedLocation[];
-      return Array.isArray(parsed) && parsed.length > 0 ? parsed : DEFAULT_SAVED;
+      return Array.isArray(parsed) && parsed.length > 0
+        ? parsed.map(normalizeSavedLocation)
+        : DEFAULT_SAVED;
     } catch {
       return DEFAULT_SAVED;
     }
   });
+
+  useEffect(() => {
+    let active = true;
+    fetchPreferences()
+      .then((res) => {
+        if (active && res.preferences.saved_locations.length > 1) {
+          setSavedLocations(res.preferences.saved_locations.map(normalizeSavedLocation));
+        }
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, []);
 
   useEffect(() => {
     try {
@@ -30,19 +65,33 @@ export function useSavedLocations() {
     }
   }, [savedLocations]);
 
+  function persistToBackend(next: SavedLocation[]) {
+    void savePreferences({ saved_locations: next }).catch(() => {});
+  }
+
   function saveLocation(loc: LocationPoint, tag: SavedLocation['tag'] = 'Favourite') {
-    const id = `${loc.lat.toFixed(2)}_${loc.lon.toFixed(2)}`;
+    const cleanLoc: LocationPoint = {
+      ...loc,
+      name: capitalizePlace(loc.name),
+      admin1: loc.admin1 ? capitalizePlace(loc.admin1) : loc.admin1,
+    };
+    const id = `${cleanLoc.lat.toFixed(2)}_${cleanLoc.lon.toFixed(2)}`;
     setSavedLocations((prev) => {
       const existing = prev.find((item) => item.id === id);
-      if (existing) {
-        return prev.map((item) => (item.id === id ? { ...item, ...loc, tag } : item));
-      }
-      return [{ ...loc, id, tag }, ...prev].slice(0, 8);
+      const next = existing
+        ? prev.map((item) => (item.id === id ? { ...item, ...cleanLoc, tag } : item))
+        : [{ ...cleanLoc, id, tag }, ...prev].slice(0, 8);
+      persistToBackend(next);
+      return next;
     });
   }
 
   function removeLocation(id: string) {
-    setSavedLocations((prev) => prev.filter((item) => item.id !== id));
+    setSavedLocations((prev) => {
+      const next = prev.filter((item) => item.id !== id);
+      persistToBackend(next);
+      return next;
+    });
   }
 
   return { savedLocations, saveLocation, removeLocation };

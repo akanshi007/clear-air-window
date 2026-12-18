@@ -1,139 +1,37 @@
-import { useEffect, useState } from 'react';
-import { AtmosphericBackdrop } from './components/AtmosphericBackdrop';
-import { LocationSearch } from './components/LocationSearch';
-import { Navbar, type ScreenTab } from './components/Navbar';
-import { ErrorBanner, LoadingSkeleton } from './components/StatusStates';
-import { useAirQualityData } from './hooks/useAirQualityData';
-import { useSavedLocations } from './hooks/useSavedLocations';
-import { BestWindowPage } from './pages/BestWindowPage';
-import { DashboardPage } from './pages/DashboardPage';
-import { ExploreMapPage } from './pages/ExploreMapPage';
+import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
+import { MotionConfig } from 'framer-motion';
+import { MainLayout } from './components/layout/MainLayout';
+import { AppProvider } from './contexts/AppContext';
+import { AiChatPage } from './pages/AiChatPage';
+import { BestTimePage } from './pages/BestTimePage';
+import { CityDashboardPage } from './pages/CityDashboardPage';
+import { ExplorePage } from './pages/ExplorePage';
 import { ForecastPage } from './pages/ForecastPage';
-import type { LocationPoint } from './types/api';
-import { formatTimestampReadable } from './utils/formatters';
-
-const DEFAULT_LOCATION: LocationPoint = {
-  name: 'Kolkata',
-  admin1: 'West Bengal',
-  country: 'India',
-  lat: 22.5726,
-  lon: 88.3639,
-};
+import { HistoryPage } from './pages/HistoryPage';
+import { OverviewPage } from './pages/OverviewPage';
+import { SettingsPage } from './pages/SettingsPage';
 
 export function App() {
-  const [theme, setTheme] = useState<'dark' | 'light'>(() => {
-    try {
-      const saved = localStorage.getItem('clear_air_window_theme');
-      return saved === 'light' ? 'light' : 'dark';
-    } catch {
-      return 'dark';
-    }
-  });
-
-  useEffect(() => {
-    document.documentElement.setAttribute('data-theme', theme);
-    try {
-      localStorage.setItem('clear_air_window_theme', theme);
-    } catch {
-      // ignore storage errors
-    }
-  }, [theme]);
-
-  const { savedLocations, saveLocation, removeLocation } = useSavedLocations();
-  const [selectedLocation, setSelectedLocation] = useState<LocationPoint>(
-    savedLocations[0] ?? DEFAULT_LOCATION
-  );
-  const [activeTab, setActiveTab] = useState<ScreenTab>('best-window');
-  const [duration, setDuration] = useState<1 | 2 | 3>(2);
-
-  const { airQuality, forecast, recommendations, meta, loading, error, refresh } =
-    useAirQualityData(selectedLocation, duration);
-
   return (
-    <div className="relative flex min-h-screen flex-col bg-[var(--bg-canvas)] text-[var(--text-primary)]">
-      <AtmosphericBackdrop
-        lat={selectedLocation.lat}
-        lon={selectedLocation.lon}
-        windSpeed={airQuality?.weather.wind_speed_10m ?? null}
-        windDirection={airQuality?.weather.wind_direction_10m ?? null}
-        aqiLevel={airQuality?.current.us_aqi_category.level ?? 'unknown'}
-        activeTab={activeTab}
-        theme={theme}
-      />
-
-      <div className="relative z-10 flex min-h-screen flex-col">
-        <Navbar
-          activeTab={activeTab}
-          onTabChange={setActiveTab}
-          location={selectedLocation}
-          loading={loading}
-          onRefresh={refresh}
-          theme={theme}
-          onToggleTheme={() => setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'))}
-        />
-
-        <main className="mx-auto w-full max-w-6xl flex-1 space-y-6 px-4 py-6 sm:px-6 lg:px-8">
-          <LocationSearch
-            currentLocation={selectedLocation}
-            savedLocations={savedLocations}
-            onSelectLocation={setSelectedLocation}
-            onSaveLocation={saveLocation}
-            onRemoveSaved={removeLocation}
-          />
-
-          {loading && <LoadingSkeleton />}
-
-          {!loading && error && <ErrorBanner message={error} onRetry={refresh} />}
-
-          {!loading && !error && (
-            <>
-              {activeTab === 'best-window' && (
-                <BestWindowPage
-                  data={recommendations}
-                  meta={meta}
-                  duration={duration}
-                  onDurationChange={setDuration}
-                  onViewForecast={() => setActiveTab('forecast')}
-                />
-              )}
-
-              {activeTab === 'dashboard' && (
-                <DashboardPage
-                  data={airQuality}
-                  theme={theme}
-                  onOpenBestWindow={() => setActiveTab('best-window')}
-                />
-              )}
-
-              {activeTab === 'forecast' && <ForecastPage data={forecast} theme={theme} />}
-
-              {activeTab === 'map' && (
-                <ExploreMapPage
-                  currentLocation={selectedLocation}
-                  savedLocations={savedLocations}
-                  cpcbStations={airQuality?.cpcb_stations ?? []}
-                  theme={theme}
-                  onSelectLocation={(loc) => {
-                    setSelectedLocation(loc);
-                    setActiveTab('best-window');
-                  }}
-                />
-              )}
-            </>
-          )}
-        </main>
-
-        <footer className="mx-auto flex w-full max-w-6xl flex-wrap items-center justify-between gap-2 border-t border-[var(--border-subtle)] px-4 py-4 text-xs text-[var(--text-secondary)] sm:px-6 lg:px-8">
-          <span>Clear Air Window · Outdoor Activity Air Planner</span>
-          {meta && (
-            <span>
-              {meta.source} · {meta.aqi_methodology || 'US EPA AQI'} · Updated{' '}
-              {formatTimestampReadable(meta.fetched_at)} ({meta.stale ? 'Stale' : meta.cache_hit ? 'Cached' : 'Live'})
-            </span>
-          )}
-        </footer>
-      </div>
-    </div>
+    <MotionConfig reducedMotion="user">
+      <BrowserRouter basename={import.meta.env.BASE_URL === './' ? '/' : import.meta.env.BASE_URL}>
+        <AppProvider>
+          <MainLayout>
+            <Routes>
+              <Route path="/" element={<OverviewPage />} />
+              <Route path="/forecast" element={<ForecastPage />} />
+              <Route path="/best-time" element={<BestTimePage />} />
+              <Route path="/explore" element={<ExplorePage />} />
+              <Route path="/history" element={<HistoryPage />} />
+              <Route path="/city/:cityId" element={<CityDashboardPage />} />
+              <Route path="/settings" element={<SettingsPage />} />
+              <Route path="/assistant" element={<AiChatPage />} />
+              <Route path="*" element={<Navigate to="/" replace />} />
+            </Routes>
+          </MainLayout>
+        </AppProvider>
+      </BrowserRouter>
+    </MotionConfig>
   );
 }
 

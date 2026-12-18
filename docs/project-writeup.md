@@ -7,15 +7,16 @@
 5. **Main Features:**
    - Hierarchical India Location Selector (`Country → State / UT → City / District → District / Town / Village`) + optional Browser GPS.
    - Best Time Window Recommendation Engine (top-3 diverse upcoming slots with `% lower than 24h average` explanations and health limitations disclosure).
-   - Current Air Quality Dashboard (US AQI Open-Meteo model badge, PM2.5, PM10, O3, NO2, SO2, CO, weather context, and configurable PM2.5 threshold alerts).
-   - 24-Hour Trajectory Chart + Statistical Trend & Spike Analysis.
-   - Focused Local Area Map (Leaflet + OpenStreetMap) & State/Regional Comparison Table.
-6. **Technology Stack:** React 18, TypeScript, Vite, Tailwind CSS, Recharts, Leaflet; Node.js 20 + TypeScript AWS Lambda functions (`esbuild`), Express local dev adapter, AWS SAM, Amazon DynamoDB, AWS API Gateway, AWS Amplify, and Amazon CloudWatch.
-7. **Architecture:** Three-layer serverless architecture—Amplify frontend → API Gateway HTTP API → Lambda handlers (`shared/` domain engine + `cacheStore`) → Open-Meteo APIs (+ optional CPCB) & DynamoDB `AirQualityCache` with TTL.
-8. **AWS Service Usage:** AWS Amplify (frontend hosting via `amplify.yml`), API Gateway (`HttpApi` with CORS), AWS Lambda (5 single-purpose Node.js 20 functions), Amazon DynamoDB (`AirQualityCache` with `PAY_PER_REQUEST` and `expires_at` TTL), Amazon CloudWatch (structured JSON Lambda logs).
-9. **External Data Sources:** Open-Meteo Air Quality API, Open-Meteo Weather API, Open-Meteo Geocoding API, OpenStreetMap Nominatim reverse-geocoding, and optional CPCB / `data.gov.in` station enrichment (always labelled separately from model forecasts).
+   - Current Air Quality Dashboard (US AQI Open-Meteo model badge, PM2.5, PM10, O3, NO2, SO2, CO, weather context, and configurable PM2.5 threshold alerts backed by DynamoDB & Amazon SNS).
+   - 24-Hour Trajectory Chart + Statistical Trend & Spike Analysis + 7-Day Historical Trends.
+   - AI-Powered Pollution Assistant (Amazon Bedrock grounded on live forecast & recommendation JSON).
+   - Focused Local Area Map (Leaflet + OpenStreetMap) & State / Major Metro Comparison Table.
+6. **Technology Stack:** React 18, TypeScript, Vite, Tailwind CSS, Recharts, Leaflet; Node.js 20 + TypeScript AWS Lambda functions (`esbuild`), Express local dev adapter, AWS SAM, Amazon DynamoDB, Amazon SNS, Amazon Bedrock, Amazon EventBridge, AWS API Gateway, GitHub Pages / AWS Amplify, and Amazon CloudWatch.
+7. **Architecture:** Three-layer serverless & GitHub-deployable architecture—React frontend (GitHub Pages / Amplify) → API Gateway HTTP API / Express Dev Adapter → 11 Lambda handlers (`shared/` domain engine + AWS SDK v3 clients) → Open-Meteo APIs (+ optional CPCB), DynamoDB (`AirQualityCache`, `UserPreferences`, `Alerts`), Amazon SNS, Amazon Bedrock, and EventBridge.
+8. **AWS Service Usage:** Amazon DynamoDB (`AirQualityCache` with `expires_at` TTL, `UserPreferences`, `Alerts`), Amazon SNS (threshold alert subscriptions & publishing), Amazon Bedrock (`ConverseCommand` AI assistant), Amazon EventBridge (`rate(30 minutes)` scheduled refresh & alert evaluation), AWS Lambda (11 Node.js 20 handlers), AWS API Gateway (`HttpApi` with CORS), Amazon CloudWatch (JSON logs, custom metrics, API 5XX alarm), and AWS Amplify (`amplify.yml`).
+9. **External Data Sources:** Open-Meteo Air Quality API (forecast & 7-day historical model estimates), Open-Meteo Weather API, Open-Meteo Geocoding API, OpenStreetMap Nominatim reverse-geocoding, and optional CPCB / `data.gov.in` station enrichment (always labelled separately from model forecasts).
 10. **Recommendation Algorithm:** Filters upcoming local hours (next 24h), generates sliding 1h/2h/3h windows, excludes incomplete (`null`) windows, ranks by lowest average PM2.5 (tie-breaking on PM10 and start time), selects 3 diverse non-overlapping windows where possible, and explains results relative to the 24h baseline average.
-11. **Implementation Details:** Built cleanly in TypeScript end-to-end with unit tests (`node --test` via `tsx`) for window ranking, null exclusion, diversity selection, statistical trend/spike detection, and coordinate validation.
-12. **Future Improvements:** Full CPCB station coverage with verified API keys, AWS SNS email/SMS threshold notifications, Amazon Cognito user profiles synced to DynamoDB `UserPreferences`, and Amazon Bedrock grounded assistant.
-13. **GitHub Link:** `<Add your public GitHub repository URL here>`
+11. **Implementation Details:** Built cleanly in TypeScript end-to-end with unit tests (`node --test` via `tsx`) for window ranking, null exclusion, diversity selection, statistical trend/spike detection, preferences/alerts/assistant handlers, and coordinate validation.
+12. **Future Improvements:** Expanded CPCB station coverage with verified API keys, Amazon Cognito authenticated user profiles, and multi-language voice/UI guidance.
+13. **GitHub Link:** `https://github.com/hiteshkumar8788-del/clear-air-window`
 14. **Demo Video Link:** `<Add your 3-minute YouTube/Loom demo video URL here>`
