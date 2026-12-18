@@ -8,8 +8,11 @@ import {
   Map as MapIcon,
   Menu,
   MessageCircle,
+  Moon,
   RefreshCw,
   Settings,
+  Snowflake,
+  Sun,
   User,
   X,
 } from 'lucide-react';
@@ -43,10 +46,15 @@ export function Navbar() {
   const triggeredCount = visibleAlertEvaluations.filter((e) => e.triggered).length;
 
   const trimClass = theme === 'festive' ? 'festive-header-trim' : '';
+  const nextTheme = theme === 'light' ? 'dark' : theme === 'dark' ? 'festive' : 'light';
 
   return (
     <header
-      className={`sticky top-0 z-30 border-b border-[var(--border-subtle)] bg-[var(--bg-surface)]/92 backdrop-blur-md ${trimClass}`}
+      className={`sticky top-0 z-30 border-b border-[var(--border-subtle)] shadow-sm backdrop-blur-md ${
+        theme === 'festive'
+          ? 'bg-gradient-to-r from-[#fff1f2]/95 via-white/95 to-[#ecfdf5]/95'
+          : 'bg-[var(--bg-surface)]/95'
+      } ${trimClass}`}
     >
       <div className="mx-auto flex max-w-[1280px] items-center justify-between gap-2 px-3.5 py-2.5 sm:gap-4 sm:px-6 sm:py-3 lg:px-8">
         {/* Left: Logo + App Name (+ compact city pill on phone) */}
@@ -96,7 +104,7 @@ export function Navbar() {
         </nav>
 
         {/* Right: Controls */}
-        <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
+        <div className="flex shrink-0 items-center gap-1 sm:gap-2">
           <span className="hidden text-xs font-medium text-[var(--text-muted)] md:inline">
             {selectedLocation.name}
           </span>
@@ -105,12 +113,29 @@ export function Navbar() {
             <ThemeToggle theme={theme} onChange={setTheme} />
           </div>
 
+          <button
+            type="button"
+            onClick={() => setTheme(nextTheme)}
+            aria-label={`Switch theme (current: ${theme === 'festive' ? 'Winter & Christmas' : theme})`}
+            title="Switch Light / Dark / Winter & Christmas theme"
+            className={`inline-flex h-9 items-center gap-1 rounded-[10px] border px-2 text-[11px] font-semibold transition sm:hidden ${
+              theme === 'festive'
+                ? 'border-[#dc2626] bg-[#fee2e2] text-[#991b1b]'
+                : 'border-[var(--border-subtle)] bg-[var(--bg-surface-alt)] text-[var(--text-primary)]'
+            }`}
+          >
+            {theme === 'light' && <Sun className="h-3.5 w-3.5 text-[var(--accent)]" aria-hidden="true" />}
+            {theme === 'dark' && <Moon className="h-3.5 w-3.5 text-[var(--accent)]" aria-hidden="true" />}
+            {theme === 'festive' && <Snowflake className="h-3.5 w-3.5 text-[#c81e1e]" aria-hidden="true" />}
+            <span className="max-[359px]:hidden">{theme === 'festive' ? 'Xmas' : theme === 'dark' ? 'Dark' : 'Light'}</span>
+          </button>
+
           <NavLink
             to="/settings"
             aria-label="Alerts and settings"
             title="Alerts & Settings"
             className={({ isActive }) =>
-              `relative inline-flex h-10 w-10 items-center justify-center rounded-[10px] border transition sm:h-8 sm:w-8 ${
+              `relative inline-flex h-9 w-9 items-center justify-center rounded-[10px] border transition sm:h-8 sm:w-8 ${
                 isActive
                   ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent)]'
                   : 'border-[var(--border-subtle)] bg-[var(--bg-surface-alt)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
@@ -152,7 +177,7 @@ export function Navbar() {
             onClick={() => void refresh()}
             disabled={loading}
             aria-label="Refresh air quality data"
-            className="inline-flex h-10 w-10 items-center justify-center gap-1.5 rounded-[10px] border border-[var(--border-subtle)] bg-[var(--bg-surface-alt)] text-xs font-medium text-[var(--text-primary)] hover:bg-[var(--bg-surface-soft)] disabled:opacity-50 sm:h-8 sm:w-auto sm:px-2.5"
+            className="inline-flex h-9 w-9 items-center justify-center gap-1.5 rounded-[10px] border border-[var(--border-subtle)] bg-[var(--bg-surface-alt)] text-xs font-medium text-[var(--text-primary)] hover:bg-[var(--bg-surface-soft)] disabled:opacity-50 sm:h-8 sm:w-auto sm:px-2.5"
           >
             <RefreshCw
               className={`h-4 w-4 sm:h-3.5 sm:w-3.5 ${loading ? 'animate-spin' : ''}`}
@@ -166,7 +191,7 @@ export function Navbar() {
             onClick={() => setMobileOpen((v) => !v)}
             aria-expanded={mobileOpen}
             aria-label="Toggle navigation menu"
-            className="inline-flex h-10 w-10 items-center justify-center rounded-[10px] border border-[var(--border-subtle)] bg-[var(--bg-surface-alt)] text-[var(--text-primary)] lg:hidden"
+            className="inline-flex h-9 w-9 items-center justify-center rounded-[10px] border border-[var(--border-subtle)] bg-[var(--bg-surface-alt)] text-[var(--text-primary)] lg:hidden"
           >
             {mobileOpen ? <X className="h-4 w-4" /> : <Menu className="h-4 w-4" />}
           </button>

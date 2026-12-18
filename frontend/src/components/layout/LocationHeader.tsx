@@ -127,7 +127,7 @@ export function LocationHeader() {
   return (
     <section
       aria-label="Selected location"
-      className="space-y-4 rounded-2xl bg-[var(--bg-canvas)]/95 py-1"
+      className="space-y-4 py-1"
     >
       <div className="flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
         <div>
@@ -164,7 +164,7 @@ export function LocationHeader() {
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder="Search city (e.g. Bargadwa, Delhi)..."
-              className="h-11 w-full rounded-[12px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] pl-10 pr-10 text-base text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--accent)] focus:outline-none sm:text-sm"
+              className="h-11 w-full rounded-[12px] border border-[var(--border-strong)] bg-[var(--bg-surface)] pl-10 pr-10 text-base text-[var(--text-primary)] shadow-[var(--card-shadow)] placeholder:text-[var(--text-muted)] focus:border-[var(--accent)] focus:outline-none sm:text-sm"
             />
             {query && (
               <button
@@ -225,7 +225,7 @@ export function LocationHeader() {
             type="button"
             onClick={handleDetectLocation}
             disabled={geoLoading}
-            className="inline-flex h-11 w-full shrink-0 items-center justify-center gap-1.5 rounded-[12px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-4 text-xs font-semibold text-[var(--text-primary)] transition hover:bg-[var(--bg-surface-alt)] disabled:opacity-50 sm:w-auto"
+            className="inline-flex h-11 w-full shrink-0 items-center justify-center gap-1.5 rounded-[12px] border border-[var(--border-strong)] bg-[var(--bg-surface)] px-4 text-xs font-semibold text-[var(--text-primary)] shadow-[var(--card-shadow)] transition hover:bg-[var(--bg-surface-alt)] disabled:opacity-50 sm:w-auto"
           >
             <Navigation className="h-3.5 w-3.5 text-[var(--accent)]" aria-hidden="true" />
             {geoLoading ? 'Detecting...' : 'Detect location'}
@@ -243,10 +243,10 @@ export function LocationHeader() {
           return (
             <div
               key={loc.id}
-              className={`inline-flex shrink-0 items-center gap-1 rounded-full px-3.5 py-1.5 text-xs transition ${
+              className={`inline-flex shrink-0 items-center gap-1 rounded-full border px-3.5 py-1.5 text-xs shadow-sm transition ${
                 isSelected
-                  ? 'bg-[var(--accent)] font-semibold text-[var(--accent-ink)]'
-                  : 'bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:bg-[var(--bg-surface-alt)] hover:text-[var(--text-primary)]'
+                  ? 'border-[var(--accent)] bg-[var(--accent)] font-semibold text-[var(--accent-ink)]'
+                  : 'border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:bg-[var(--bg-surface-alt)] hover:text-[var(--text-primary)]'
               }`}
             >
               <button type="button" onClick={() => setSelectedLocation(loc)} className="whitespace-nowrap">

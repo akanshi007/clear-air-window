@@ -43,7 +43,7 @@ export function WeatherStrip({ weather }: { weather: WeatherSnapshot }) {
   return (
     <section
       aria-label="Current weather context"
-      className="grid grid-cols-2 gap-3 rounded-[16px] bg-[var(--bg-surface)] px-4 py-3.5 sm:flex sm:flex-wrap sm:items-center sm:justify-between sm:gap-y-3 sm:px-5 sm:py-4"
+      className="grid grid-cols-2 gap-3 rounded-[16px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-4 py-3.5 shadow-[var(--card-shadow)] sm:flex sm:flex-wrap sm:items-center sm:justify-between sm:gap-y-3 sm:px-5 sm:py-4"
     >
       {items.map((item, idx) => {
         const Icon = item.icon;

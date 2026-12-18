@@ -29,7 +29,7 @@ export function PollutantGrid({ current }: { current: CurrentAirQuality }) {
   return (
     <section
       aria-label="Major pollutants"
-      className="space-y-6 rounded-2xl bg-[var(--bg-canvas)]/95 py-1"
+      className="space-y-6 py-1"
     >
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <div>
@@ -50,7 +50,7 @@ export function PollutantGrid({ current }: { current: CurrentAirQuality }) {
         {primary.map((item) => (
           <div
             key={item.code}
-            className="flex flex-col justify-between rounded-[16px] bg-[var(--bg-surface)] p-4 sm:p-6"
+            className="flex flex-col justify-between rounded-[16px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 shadow-[var(--card-shadow)] sm:p-6"
           >
             <div className="flex items-baseline justify-between gap-1.5">
               <div className="min-w-0">
@@ -75,8 +75,8 @@ export function PollutantGrid({ current }: { current: CurrentAirQuality }) {
         ))}
       </div>
 
-      {/* Secondary Pollutants: Open, lightweight grid without thick borders */}
-      <div className="grid grid-cols-2 gap-x-4 gap-y-4 border-t border-[var(--border-subtle)] pt-5 sm:gap-x-6 lg:grid-cols-4">
+      {/* Secondary Pollutants: Bold crisp card container */}
+      <div className="grid grid-cols-2 gap-x-4 gap-y-4 rounded-[16px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 shadow-[var(--card-shadow)] sm:gap-x-6 sm:p-5 lg:grid-cols-4">
         {secondary.map((item) => (
           <div key={item.code} className="space-y-1">
             <div className="flex items-baseline justify-between text-xs">

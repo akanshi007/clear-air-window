@@ -122,7 +122,7 @@ export function HourlyForecastSection({
       </div>
 
       {/* Wide Open Chart Surface */}
-      <div className="rounded-[20px] bg-[var(--bg-surface)] p-4 sm:p-6">
+      <div className="rounded-[20px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 shadow-[var(--card-shadow)] sm:p-6">
         <div className="h-64 w-full sm:h-80">
           <ResponsiveContainer width="100%" height="100%">
             <LineChart data={chartData} margin={{ top: 12, right: 12, left: -16, bottom: 0 }}>
@@ -215,7 +215,7 @@ export function HourlyForecastSection({
           {sliced.map((pt) => (
             <div
               key={pt.time}
-              className="rounded-[12px] bg-[var(--bg-surface)] p-3.5"
+              className="rounded-[12px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-3.5 shadow-sm"
             >
               <span className="tabular-nums text-xs text-[var(--text-muted)]">
                 {formatShortHour(pt.time)}

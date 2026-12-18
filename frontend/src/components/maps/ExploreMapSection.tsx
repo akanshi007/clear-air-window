@@ -279,7 +279,7 @@ export function ExploreMapSection({
       )}
 
       <div className="grid gap-5 lg:grid-cols-12 lg:gap-6">
-        <div className="overflow-hidden rounded-[20px] bg-[var(--bg-surface)] p-2.5 sm:p-3 lg:col-span-8">
+        <div className="overflow-hidden rounded-[20px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-2.5 shadow-[var(--card-shadow)] sm:p-3 lg:col-span-8">
           <div
             ref={mapContainerRef}
             className="h-64 w-full rounded-[14px] sm:h-[400px]"
@@ -287,7 +287,7 @@ export function ExploreMapSection({
           />
         </div>
 
-        <aside className="flex flex-col justify-between rounded-[20px] bg-[var(--bg-surface)] p-4 sm:p-6 lg:col-span-4">
+        <aside className="flex flex-col justify-between rounded-[20px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 shadow-[var(--card-shadow)] sm:p-6 lg:col-span-4">
           {loading && !selectedStation ? (
             <LoadingSkeleton />
           ) : selectedStation ? (

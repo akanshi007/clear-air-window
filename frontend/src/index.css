@@ -4,67 +4,69 @@
 
 :root,
 [data-theme='light'] {
-  --bg-canvas: #f5f8f7;
+  --bg-canvas: #dce6e3;
   --bg-surface: #ffffff;
-  --bg-surface-alt: #eef3f1;
-  --bg-surface-soft: #e2eae7;
-  --border-subtle: #dde6e3;
-  --border-strong: #c2d1cc;
-  --text-primary: #101d2b;
-  --text-secondary: #475569;
-  --text-muted: #64748b;
-  --accent: #0f766e;
-  --accent-hover: #0d5e58;
+  --bg-surface-alt: #eef4f2;
+  --bg-surface-soft: #dde8e4;
+  --border-subtle: #b4c7c0;
+  --border-strong: #7fa095;
+  --card-shadow: 0 4px 14px -3px rgba(15, 23, 42, 0.11), 0 1px 4px rgba(15, 23, 42, 0.06);
+  --text-primary: #0b1623;
+  --text-secondary: #334155;
+  --text-muted: #475569;
+  --accent: #0c6b63;
+  --accent-hover: #09534d;
   --accent-ink: #ffffff;
   --accent-mint: #a8e6cf;
-  --accent-soft: #ddf5ec;
-  --accent-border: #9be0c5;
-  --hero-gradient: linear-gradient(135deg, #101d2b 0%, #172b3a 100%);
-  --mint-gradient: linear-gradient(135deg, #ddf5ec 0%, #eefaf5 100%);
+  --accent-soft: #d5f3e7;
+  --accent-border: #7fd2b3;
+  --hero-gradient: linear-gradient(135deg, #0d1b2a 0%, #173042 100%);
+  --mint-gradient: linear-gradient(135deg, #c9efe0 0%, #e5f7f0 100%);
   --footer-bg: #101d2b;
   --footer-text: #cbd5e1;
-  --row-highlight: #eef9f4;
-  --low-bg: #ecfdf5;
-  --low-border: #a7f3d0;
-  --low-text: #15803d;
-  --high-bg: #fef2f2;
-  --high-border: #fecaca;
+  --row-highlight: #e3f5ed;
+  --low-bg: #e3f9ec;
+  --low-border: #86efac;
+  --low-text: #166534;
+  --high-bg: #fee2e2;
+  --high-border: #fca5a5;
   --high-text: #b91c1c;
-  --chart-grid: #e2e8f0;
-  --chart-axis: #64748b;
+  --chart-grid: #cbd5e1;
+  --chart-axis: #475569;
   --chart-tooltip-bg: #ffffff;
-  --chart-tooltip-border: #cbd5e1;
+  --chart-tooltip-border: #94a3b8;
   color-scheme: light;
 }
 
 [data-theme='festive'] {
-  --bg-canvas: #fff6f6;
+  --bg-canvas: #eaf2f9;
   --bg-surface: #ffffff;
-  --bg-surface-alt: #fef1f2;
+  --bg-surface-alt: #fef2f2;
   --bg-surface-soft: #fde2e4;
-  --border-subtle: #fecdd3;
-  --border-strong: #f43f5e;
+  --border-subtle: #f5a3af;
+  --border-strong: #dc2626;
+  --card-shadow: 0 6px 18px -4px rgba(153, 27, 27, 0.14), 0 2px 6px rgba(21, 128, 61, 0.10);
   --text-primary: #27090d;
   --text-secondary: #5c1f28;
-  --text-muted: #88434c;
-  --accent: #dc2626;
-  --accent-hover: #b91c1c;
+  --text-muted: #7f3943;
+  --accent: #c81e1e;
+  --accent-hover: #991b1b;
   --accent-ink: #ffffff;
   --accent-mint: #86efac;
   --accent-soft: #fee2e2;
-  --accent-border: #fca5a5;
-  --hero-gradient: linear-gradient(135deg, #991b1b 0%, #c81e1e 48%, #15803d 100%);
-  --mint-gradient: linear-gradient(135deg, #ffffff 0%, #dcfce7 56%, #fef2f2 100%);
+  --accent-border: #f87171;
+  --hero-gradient: linear-gradient(135deg, #881313 0%, #b91c1c 46%, #14532d 100%);
+  --mint-gradient: linear-gradient(135deg, #dcfce7 0%, #ffffff 52%, #fee2e2 100%);
   --footer-bg: linear-gradient(135deg, #7f1d1d 0%, #14532d 100%);
   --footer-text: #ffffff;
-  --row-highlight: #fef2f2;
-  --low-bg: #ecfdf5;
+  --row-highlight: #fee2e2;
+  --low-bg: #dcfce7;
   --low-border: #4ade80;
   --low-text: #166534;
-  --high-bg: #fef2f2;
+  --high-bg: #fee2e2;
   --high-border: #f87171;
   --high-text: #b91c1c;
-  --chart-grid: #fecdd3;
+  --chart-grid: #f5c2c7;
   --chart-axis: #5c1f28;
   --chart-tooltip-bg: #ffffff;
   --chart-tooltip-border: #dc2626;
@@ -76,8 +78,9 @@
   --bg-surface: #172b3a;
   --bg-surface-alt: #1e3547;
   --bg-surface-soft: #274257;
-  --border-subtle: #284154;
-  --border-strong: #37576e;
+  --border-subtle: #2c4a60;
+  --border-strong: #3e627c;
+  --card-shadow: 0 4px 18px -4px rgba(0, 0, 0, 0.35);
   --text-primary: #f8fafc;
   --text-secondary: #cbd5e1;
   --text-muted: #94a3b8;
@@ -138,7 +141,7 @@
   }
 }
 
-/* Mobile phone touch-friendliness: prevent iOS zoom on small inputs and enlarge coarse-pointer hit targets */
+/* Mobile phone touch-friendliness: prevent iOS zoom on small inputs */
 @media (pointer: coarse) {
   input:not([type='checkbox'], [type='radio']),
   select,
@@ -187,20 +190,24 @@ dialog::backdrop {
 }
 
 .festive-canvas-bg {
+  background-color: #eaf2f9;
   background-image:
-    radial-gradient(circle at 10% 8%, rgba(220, 38, 38, 0.12), transparent 36%),
-    radial-gradient(circle at 90% 10%, rgba(22, 163, 74, 0.14), transparent 38%),
-    radial-gradient(circle at 50% 88%, rgba(220, 38, 38, 0.08), transparent 45%);
+    radial-gradient(circle at 8% 12%, rgba(220, 38, 38, 0.22), transparent 36%),
+    radial-gradient(circle at 92% 10%, rgba(22, 163, 74, 0.22), transparent 38%),
+    radial-gradient(circle at 12% 85%, rgba(56, 189, 248, 0.24), transparent 42%),
+    radial-gradient(circle at 88% 82%, rgba(220, 38, 38, 0.18), transparent 40%),
+    linear-gradient(180deg, rgba(254, 242, 242, 0.72) 0%, rgba(234, 242, 249, 0.92) 48%, rgba(240, 253, 244, 0.85) 100%);
+  background-attachment: fixed;
 }
 
 @keyframes warm-bokeh-pulse {
   0%, 100% {
-    opacity: 0.35;
+    opacity: 0.45;
     transform: scale(0.95);
   }
   50% {
-    opacity: 0.9;
-    transform: scale(1.12);
+    opacity: 0.95;
+    transform: scale(1.15);
   }
 }
 
@@ -216,13 +223,13 @@ dialog::backdrop {
     opacity: 0;
   }
   12% {
-    opacity: 0.92;
+    opacity: 0.95;
   }
   50% {
     transform: translateY(48vh) translateX(14px) rotate(120deg);
   }
   88% {
-    opacity: 0.85;
+    opacity: 0.9;
   }
   100% {
     transform: translateY(104vh) translateX(-10px) rotate(240deg);
@@ -239,8 +246,11 @@ dialog::backdrop {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .snowfall-layer {
-    display: none;
+  .snowflake-dot,
+  .festive-bokeh-orb {
+    animation: none;
+    top: var(--reduced-top, 18vh);
+    opacity: 0.85;
   }
 }
 

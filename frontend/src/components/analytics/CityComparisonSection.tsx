@@ -88,7 +88,7 @@ export function CityComparisonSection({
                 <article
                   key={`mobile-${city.name}-${city.lat}`}
                   style={isActive ? { backgroundColor: 'var(--row-highlight)' } : undefined}
-                  className="rounded-[16px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4"
+                  className="rounded-[16px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 shadow-[var(--card-shadow)]"
                 >
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0">
@@ -155,7 +155,7 @@ export function CityComparisonSection({
             tabIndex={0}
             role="region"
             aria-labelledby="city-compare-heading"
-            className="hidden overflow-x-auto rounded-[20px] bg-[var(--bg-surface)] p-4 sm:p-6 md:block"
+            className="hidden overflow-x-auto rounded-[20px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 shadow-[var(--card-shadow)] sm:p-6 md:block"
           >
             <table className="w-full border-collapse text-left text-xs sm:text-sm">
               <caption className="sr-only">
